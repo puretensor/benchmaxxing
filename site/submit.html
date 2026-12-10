@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Submit a run · Benchmaxxing</title>
+<meta name="description" content="Run the Benchmaxxing suite on your own inference server and put the result on the leaderboard.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css?v=e9f322da">
+</head>
+<body>
+<main class="wrap page" style="max-width:980px">
+  <div class="kicker">Submit a run</div>
+  <h1 style="font-size:clamp(34px,4.6vw,58px)">Your server. Our suite.<br><em>Everyone's leaderboard.</em></h1>
+  <p class="lede">Any OpenAI-compatible streaming server works: vLLM, SGLang, llama.cpp, TensorRT-LLM, Flare, your own. The full suite takes a few minutes on a fast box. Allow longer on small hardware, and skip scenes your model's context window can't hold.</p>
+
+  <div class="steps" style="margin-top:36px">
+    <div class="step">
+      <h3>Get a key</h3>
+      <p>Pick a public handle. It shows on every run you submit. Contact is optional and never shown; we only use it if something about a run needs a word.</p>
+      <form id="kf" class="row" style="margin-top:14px" autocomplete="off">
+        <input type="text" id="handle" placeholder="handle" required pattern="[a-z0-9][a-z0-9_\-]{2,23}" style="width:200px" aria-label="Handle">
+        <input type="text" id="contact" placeholder="email or X handle (optional)" style="flex:1;min-width:200px" aria-label="Contact">
+        <button class="btn pri" type="submit">Create key</button>
+      </form>
+      <div id="kout"></div>
+    </div>
+    <div class="step">
+      <h3>Get the tool</h3>
+      <p>One Python file, MIT licensed. It needs Python 3.9+ and aiohttp.</p>
+<pre class="code">curl -O https://benchmaxxing.io/bmx.py
+pip install aiohttp
+<span class="c"># optional: check it against the published hash</span>
+sha256sum bmx.py   <span class="c" id="sha"></span></pre>
+    </div>
+    <div class="step">
+      <h3>Run and submit</h3>
+      <p>Point it at your server's root (no <code>/v1</code>). Run on the machine with the GPUs if you can, so GPU power is recorded too. On a remote endpoint, describe the hardware with flags.</p>
+<pre class="code">export BMX_KEY=bmx_...
+python3 bmx.py run --base http://127.0.0.1:8000 \
+  --hf-id Qwen/Qwen3-32B --quant FP8 \
+  --command "vllm serve Qwen/Qwen3-32B --tensor-parallel-size 2" \
+  --submit
+
+<span class="c"># a quicker pass, or a model with a short context window</span>
+python3 bmx.py run --base http://127.0.0.1:8000 --hf-id ... --scenes c1,c8,c64 --submit
+
+<span class="c"># a remote endpoint: say what it runs on</span>
+python3 bmx.py run --base https://my-box:8000 --hf-id ... \
+  --gpu-name "RTX 5090" --gpu-count 2 --vram-gb 32 --submit</pre>
+    </div>
+    <div class="step">
+      <h3>Watch it</h3>
+      <p>The tool prints your run's page. The server checks the bundle, computes every number and puts each scene on its board. A run that fails a check still lists, marked flagged with the reason.</p>
+    </div>
+  </div>
+
+  <section style="margin-top:56px">
+    <div class="kicker">Good to know</div>
+    <h2 style="font-size:30px">Getting a clean run</h2>
+    <ul class="rules">
+      <li><b>Keep the server quiet.</b> Other traffic during a run makes your numbers worse, and the timing shows it.</li>
+      <li><b>Exact token timing.</b> The tool asks for per-chunk token counts (<code>stream_options.continuous_usage_stats</code>). vLLM, SGLang and Flare send them. Where a server doesn't, timing is estimated from chunk counts and the run says so.</li>
+      <li><b>Thinking off.</b> The tool sends <code>chat_template_kwargs: {"enable_thinking": false}</code>. Use <code>--think-kwarg thinking</code> if your template uses another key, or <code>--think-kwarg ''</code> to send none.</li>
+      <li><b>Prefix caching can stay on.</b> Every prompt begins with a fresh line, so the cache can't help, and the check for cold prompts confirms it.</li>
+      <li><b>Limits.</b> 30 runs a day per key, bundles up to 30 MB, and runs submitted within 12 hours of their challenge.</li>
+      <li><b>API.</b> <code>GET /api/suite</code>, <code>/api/board?scene=c64</code>, <code>/api/runs/&lt;id&gt;</code>, <code>/api/runs/&lt;id&gt;/trace/&lt;scene&gt;</code>, <code>/api/runs/&lt;id&gt;/bundle</code>. All read endpoints are open.</li>
+      <li><b>Stuck, or something looks wrong?</b> Open an issue on <a href="https://github.com/puretensor/benchmaxxing/issues">GitHub</a>. The tool, site and server are all there, MIT licensed.</li>
+    </ul>
+  </section>
+</main>
+<script src="/app.js?v=e9f322da"></script>
+<script>
+(async () => {
+  const s = await BMX.api("/api/suite").catch(() => null);
+  if (s && s.tool_sha256) document.getElementById("sha").textContent = "# should print " + s.tool_sha256 + " (bmx " + s.tool_version + ")";
+  document.getElementById("kf").onsubmit = async ev => {
+    ev.preventDefault();
+    const out = document.getElementById("kout"); out.innerHTML = "";
+    try {
+      const r = await BMX.api("/api/keys", {method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({handle: document.getElementById("handle").value.trim().toLowerCase(), contact: document.getElementById("contact").value.trim()})});
+      out.innerHTML = `<div class="keybox"><div class="faint" style="font:600 11px var(--mono);letter-spacing:.12em;margin-bottom:6px">YOUR KEY FOR @${BMX.esc(r.handle)}. COPY IT NOW: IT IS NOT SHOWN AGAIN.</div><span id="kv"></span></div>
+        <div class="row" style="margin-top:10px"><button class="btn" type="button" id="copy">Copy</button></div>`;
+      document.getElementById("kv").textContent = r.key;
+      document.getElementById("copy").onclick = () => navigator.clipboard.writeText(r.key).then(() => document.getElementById("copy").textContent = "Copied");
+      document.getElementById("kf").querySelector("button").disabled = true;
+    } catch (err) { out.innerHTML = `<div class="err"></div>`; out.firstChild.textContent = err.message; }
+  };
+})();
+</script>
+</body>
+</html>

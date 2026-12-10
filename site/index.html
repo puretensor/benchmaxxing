@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Benchmaxxing</title>
+<meta name="description" content="Inference benchmarks you can watch, and check. Every run ships its full token trace; every number is computed from it.">
+<meta property="og:title" content="Benchmaxxing">
+<meta property="og:description" content="Inference benchmarks you can watch, and check. Real work, every token on the record.">
+<meta property="og:type" content="website"><meta property="og:url" content="https://benchmaxxing.io/">
+<meta property="og:image" content="https://benchmaxxing.io/og.png"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css?v=e9f322da">
+</head>
+<body>
+<main>
+<div class="wrap page">
+  <div class="kicker nocap">Open inference benchmarks</div>
+  <h1 id="h1">Benchmarks you can <em>watch.</em><br>Numbers you can <em>check.</em></h1>
+  <p class="lede nocap"><b>Real work on real hardware: up to 64 agents at once, and long codebases read cold.</b> Every run ships its full token-by-token trace. We compute every number from that trace, and anyone can replay any run at the speed it happened.</p>
+  <div class="row nocap" style="margin-top:26px"><a class="btn pri" href="/submit">Submit a run</a><a class="btn" href="/board">See the leaderboard</a></div>
+  <div class="stats nocap" id="stats"></div>
+</div>
+
+<div class="wrap">
+  <div class="row nocap" style="justify-content:space-between;margin-bottom:12px">
+    <div class="muted" id="featLabel">Loading the top run…</div>
+    <a id="featLink" href="/board">Open this run →</a>
+  </div>
+  <div id="replay"></div>
+</div>
+
+<section class="nocap"><div class="wrap">
+  <div class="kicker">Why another leaderboard</div>
+  <h2>Single-prompt speed tests miss the work.</h2>
+  <p class="sub">A batch-one tokens-per-second figure on a short prompt says little about an engine serving agents. Benchmaxxing measures what agents actually do, and keeps the evidence.</p>
+  <div class="three">
+    <div class="box"><div class="n">01 · THE RECORD</div><h3>Every token, timestamped</h3><p>The bench tool stamps each streamed token as it arrives and submits the whole trace. Each run page replays it, so you can see the stalls, the ramp and the tail for yourself.</p></div>
+    <div class="box"><div class="n">02 · THE MATH</div><h3>We compute the numbers</h3><p>Submitters send traces, not results. The server rebuilds every prompt from a one-time challenge and checks it against the run. It then confirms the agents really ran at once and on cold prompts, and derives every metric itself.</p></div>
+    <div class="box"><div class="n">03 · THE WORK</div><h3>One suite, real tasks</h3><p>The suite runs 1 to 64 coding agents at once, then 16 agents over 32K tokens of real source each, then one agent over 125K tokens. Every prompt and output cap is fixed, so any two runs compare directly.</p></div>
+  </div>
+</div></section>
+
+<section class="nocap"><div class="wrap">
+  <div class="row" style="justify-content:space-between;align-items:end">
+    <div><div class="kicker">Leaderboard</div><h2>64 agents at once</h2></div>
+    <a href="/board?scene=c64">Full board →</a>
+  </div>
+  <div class="tbl-wrap" id="b64"></div>
+  <div class="row" style="justify-content:space-between;align-items:end;margin-top:36px">
+    <div><h2 style="font-size:28px">16 agents, 32K tokens of context each</h2></div>
+    <a href="/board?scene=ctx32k">Full board →</a>
+  </div>
+  <div class="tbl-wrap" id="b32"></div>
+</div></section>
+</main>
+<script src="/app.js?v=e9f322da"></script>
+<script src="/replay.js?v=e9f322da"></script>
+<script>
+(async () => {
+  const Q = new URLSearchParams(location.search);
+  const f = await BMX.api("/api/facets").catch(() => null);
+  if (f) document.getElementById("stats").innerHTML =
+    `<div>${BMX.fmt(f.runs)}<small>runs</small></div><div>${BMX.fmt(f.submitters)}<small>submitters</small></div><div>${BMX.fmt(f.tokens)}<small>tokens on the record</small></div>`;
+  const [b64, b32] = await Promise.all([BMX.api("/api/board?scene=c64&limit=8"), BMX.api("/api/board?scene=ctx32k&limit=5")]);
+  document.getElementById("b64").innerHTML = BMX.boardTable(b64.rows, {compact: true});
+  document.getElementById("b32").innerHTML = BMX.boardTable(b32.rows, {compact: true});
+  const top = Q.get("run") || (b64.rows[0] && b64.rows[0].id);
+  if (!top) { document.getElementById("featLabel").textContent = "No runs yet."; return; }
+  const run = await BMX.api("/api/runs/" + encodeURIComponent(top));
+  const label = document.getElementById("featLabel");
+  label.innerHTML = `Featured: <b style="color:var(--text)">${BMX.esc(BMX.model(run.hf_id))}</b> on ${BMX.esc(run.hardware)}, ${BMX.esc(run.engine || "")} ${BMX.esc(run.engine_version || "")} · by ${BMX.esc(run.handle)}`;
+  document.getElementById("featLink").href = BMX.runHref(run.id);
+  const cap = Q.has("capture");
+  if (cap) document.getElementById("h1").innerHTML = `${BMX.esc(BMX.model(run.hf_id))} · ${BMX.esc(run.hardware)} · ${BMX.esc(run.engine)}. <em>Recorded live.</em>`;
+  const R = BMX.mountReplay(document.getElementById("replay"), run, {capture: cap, scene: Q.get("scene")});
+  await R.ready;
+  window.REPLAY = R;
+})();
+</script>
+</body>
+</html>

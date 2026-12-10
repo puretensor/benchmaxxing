@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Method · Benchmaxxing</title>
+<meta name="description" content="How Benchmaxxing runs are recorded, checked and scored.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css?v=e9f322da">
+</head>
+<body>
+<main class="wrap page" style="max-width:1040px">
+  <div class="kicker">Method</div>
+  <h1 style="font-size:clamp(34px,4.6vw,58px)">How a run is recorded,<br>checked and <em>scored.</em></h1>
+  <p class="lede">The short version: you send what happened, token by token. We decide what it means.</p>
+
+  <section style="margin-top:40px">
+    <div class="kicker">The suite</div>
+    <h2 id="suiteName">bmx-suite-1</h2>
+    <p class="sub">Each scene sends all of its requests at the same moment and waits for the last one to finish. Each scene is its own board. Every prompt opens with a line carrying the run's one-time challenge, the scene and the agent number, so no two prompts share a prefix, across agents or across runs.</p>
+    <div class="tbl-wrap" id="suite"></div>
+    <ul class="rules" style="margin-top:22px">
+      <li><b>Coding scenes (c1 to c64).</b> Sixteen engineering problems (an LRU cache with TTL, a token-bucket limiter, an RFC 4180 CSV parser, an interval tree, a cron parser and more), each in Python, Rust, Go and TypeScript, so up to 64 different tasks. The output cap is 1,100 tokens and nearly every agent writes all of it.</li>
+      <li><b>Context scenes (ctx32k, ctx128k).</b> Code reviews over slices of a fixed corpus: 2.4 MB of the CPython 3.12 standard library (PSF licence), downloadable and hash-checked. The slices are fixed in characters, so every model reads the same text. Token counts differ by tokenizer and are reported as each model counted them.</li>
+      <li><b>Sampling.</b> Temperature 0, thinking off, streamed. Engines that floor temperature above zero say so in their notes.</li>
+    </ul>
+  </section>
+
+  <section>
+    <div class="kicker">Metrics</div>
+    <h2>What each number means</h2>
+    <ul class="rules">
+      <li><b>Total tok/s.</b> Every token written in the scene, divided by the time from the first request leaving to the last one finishing. The capacity figure for serving.</li>
+      <li><b>Per agent.</b> For each agent, tokens after the first divided by the time from its first token to its last; the median across agents. What one user of a busy server feels.</li>
+      <li><b>First token.</b> From sending a request to its first token, median and 90th percentile across agents. On context scenes this is mostly reading time.</li>
+      <li><b>Peak read.</b> The fastest one-second rise of the engine's prompt-token counter during the scene, sampled every 250 ms (vLLM, SGLang, llama.cpp and Flare expose one). Without a counter: prompt tokens over the slowest first token, marked as an estimate.</li>
+      <li><b>tok/J.</b> Tokens written per joule of GPU energy. Power comes from nvidia-smi on the GPU host, every 250 ms, integrated over the scene. Shown only for scenes of 5 seconds or more, because nvidia-smi averages power over about a second.</li>
+    </ul>
+  </section>
+
+  <section id="checks">
+    <div class="kicker">Checks</div>
+    <h2>What the server checks</h2>
+    <p class="sub">Hard checks reject a bundle. Soft checks decide between <span class="badge verified">verified</span> and <span class="badge flagged">flagged</span>. A flagged run still lists, with the reason on its page.</p>
+    <h3>Hard (rejected)</h3>
+    <ul class="rules">
+      <li><b>One-time challenge.</b> Each run starts by fetching a challenge tied to your key. The bundle must carry it, unused and less than 12 hours old.</li>
+      <li><b>Exact suite prompts.</b> The server rebuilds every prompt from the suite, the challenge and the corpus, and compares hashes with the bundle. A changed prompt, task or context slice is rejected.</li>
+      <li><b>Well-formed traces.</b> The right number of agents per scene, timestamps and token counts that only go up, output inside each scene's cap.</li>
+    </ul>
+    <h3 style="margin-top:22px">Soft (flagged)</h3>
+    <ul class="rules">
+      <li><b>Sent together:</b> all agents in a scene started within 2 seconds of each other.</li>
+      <li><b>Ran together:</b> when the first agent finished, at least 90% were still running.</li>
+      <li><b>Cold:</b> the server reported no meaningful prefix-cache hits (2% of the prompt, or 16 tokens, at most).</li>
+      <li><b>Distinct:</b> at least 80% of outputs in a scene differ from each other.</li>
+      <li><b>Plausible:</b> 1.2 to 12 characters per token, and no agent over 4,000 tok/s.</li>
+      <li><b>Exact timing:</b> per-chunk token counts came from the server, not estimated from chunks.</li>
+    </ul>
+    <h3 style="margin-top:22px">What checks can't do</h3>
+    <p class="muted" style="max-width:80ch">Nothing run on your own hardware can be proven from the outside. A determined faker could write a bundle by hand. What we can do is make faking expensive and visible: every run publishes its full trace, so its output, timing and pacing are open to anyone, and odd ones are easy to spot. We hide runs that turn out false, and disable keys that submit them.</p>
+  </section>
+</main>
+<script src="/app.js?v=e9f322da"></script>
+<script>
+(async () => {
+  const s = await BMX.api("/api/suite");
+  document.getElementById("suiteName").textContent = s.version;
+  document.getElementById("suite").innerHTML = `<table><thead><tr><th class="l">Scene</th><th class="l">What it runs</th><th>Agents</th><th>Context</th><th>Output cap</th></tr></thead><tbody>` +
+    Object.entries(s.scenes).map(([k, v]) => `<tr><td class="l"><code>${BMX.esc(k)}</code></td><td class="l">${BMX.esc(v.title)}</td><td>${v.streams}</td><td>${v.ctx_chars ? BMX.fmt(v.ctx_chars) + " chars" : "task only"}</td><td>${BMX.fmt(v.max_tokens)}</td></tr>`).join("") +
+    `</tbody></table>`;
+})();
+</script>
+</body>
+</html>

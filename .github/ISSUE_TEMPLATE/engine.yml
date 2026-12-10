@@ -1,0 +1,12 @@
+name: Engine support
+description: Your server streams, but the tool breaks, misreads it, or estimates timing
+labels: [engine]
+body:
+  - type: input
+    id: engine
+    attributes: {label: Engine and version}
+    validations: {required: true}
+  - type: textarea
+    id: what
+    attributes: {label: What happens, description: "Tool output, and whether your server sends stream_options.continuous_usage_stats and a /metrics endpoint."}
+    validations: {required: true}

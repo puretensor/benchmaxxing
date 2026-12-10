@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Run · Benchmaxxing</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css?v=e9f322da">
+</head>
+<body>
+<main>
+<div class="wrap page" style="padding-bottom:24px">
+  <div class="kicker" id="kick">Run</div>
+  <h2 id="title" style="font-size:clamp(28px,4vw,52px)">Loading…</h2>
+  <div class="row muted" id="byline"></div>
+</div>
+<div class="wrap"><div id="replay"></div></div>
+<section><div class="wrap">
+  <div class="kicker">Results</div>
+  <h2>Every scene in this run</h2>
+  <div class="tbl-wrap" id="scenes"></div>
+</div></section>
+<section><div class="wrap">
+  <div class="kicker">Setup</div>
+  <h2>What it ran on</h2>
+  <div class="facts" id="facts"></div>
+  <div id="cmd"></div>
+</div></section>
+<section><div class="wrap">
+  <div class="kicker">Checks</div>
+  <h2 id="chkTitle">What the server checked</h2>
+  <p class="sub">Hard checks reject a bundle outright: the prompts must match the suite exactly under this run's one-time challenge, timestamps must be in order, and output must stay inside the caps. The checks below decide whether the run shows as verified. <a href="/method#checks">More on checks</a></p>
+  <ul class="checks" id="checks"></ul>
+  <div class="row" style="margin-top:24px"><a class="btn" id="bundle" href="#">Download the full bundle</a><span class="faint" style="font-size:13px">Every prompt hash, every token and timestamp, and the telemetry. Gzip JSON, format bmx/1.</span></div>
+</div></section>
+</main>
+<script src="/app.js?v=e9f322da"></script>
+<script src="/replay.js?v=e9f322da"></script>
+<script>
+(async () => {
+  const $ = id => document.getElementById(id), e = BMX.esc, f = BMX.fmt;
+  const Q = new URLSearchParams(location.search);
+  const id = Q.get("id") || decodeURIComponent(location.pathname.split("/").filter(Boolean).pop() || "");
+  let run;
+  try { run = await BMX.api("/api/runs/" + encodeURIComponent(id)); }
+  catch (err) { $("title").textContent = "Run not found"; $("byline").textContent = String(err.message); return; }
+  document.title = BMX.model(run.hf_id) + " on " + run.hardware + " · Benchmaxxing";
+  $("kick").textContent = "Run " + run.id;
+  $("title").innerHTML = `${e(BMX.model(run.hf_id))} <span class="muted" style="font-weight:600">on</span> ${e(run.hardware)}`;
+  $("byline").innerHTML = `<span class="badge ${e(run.status)}">${e(run.status)}</span><span>${e(run.engine || "")} ${e(run.engine_version || "")}</span><span>·</span><span>${e(run.quant || "")}</span><span>·</span><span>by ${e(run.handle)}</span><span>·</span><span>${BMX.date(run.created)}</span>`;
+  const cap = Q.has("capture");
+  if (cap) $("title").innerHTML = `${e(BMX.model(run.hf_id))} · ${e(run.hardware)} · ${e(run.engine)}. <em>Recorded live.</em>`;
+  window.REPLAY = BMX.mountReplay($("replay"), run, {capture: cap, scene: Q.get("scene")});
+  const order = ["c1", "c8", "c16", "c32", "c64", "ctx32k", "ctx128k"].filter(s => run.scenes[s]);
+  $("scenes").innerHTML = `<table><thead><tr><th class="l">Scene</th><th>Total tok/s</th><th>Per agent</th><th>First token</th><th>p90 first token</th><th>Peak read</th><th>Prompt tokens</th><th>Written</th><th>Wall</th><th>Power</th><th>tok/J</th><th class="l">Status</th></tr></thead><tbody>` +
+    order.map(s => { const m = run.scenes[s]; return `<tr><td class="l">${e(BMX.sceneName(s))}</td><td class="t">${f(m.agg_tps)}</td><td>${f(m.per_agent_tps)}</td><td>${BMX.ttft(m.ttft_median_s)}</td><td>${BMX.ttft(m.ttft_p90_s)}</td><td class="c">${f(m.peak_prefill_tps)}</td><td>${f(m.prompt_tokens)}</td><td>${f(m.generated)}</td><td>${(+m.wall_s).toFixed(1)} s</td><td>${m.avg_power_w != null ? f(m.avg_power_w) + " W" : "–"}</td><td>${m.tok_per_joule != null ? (+m.tok_per_joule).toFixed(2) : "–"}</td><td class="l"><span class="badge ${e(m.status)}">${e(m.status)}</span></td></tr>`; }).join("") + `</tbody></table>`;
+  const M = run.meta, sys = M.system || {}, g = sys.gpus || [];
+  const fact = (k, v) => v ? `<div class="fact"><div class="k">${k}</div><div class="v">${e(v)}</div></div>` : "";
+  $("facts").innerHTML = fact("Model", run.hf_id) + fact("Weights", [run.quant, M.model.revision].filter(Boolean).join(" · ")) +
+    fact("Served as", M.model.served_name) + fact("Engine", [run.engine, run.engine_version].filter(Boolean).join(" ")) +
+    fact("GPUs", g.length ? `${g.length}x ${g[0].name}${g[0].vram_gb ? ", " + g[0].vram_gb + " GB" : ""}${g[0].power_limit_w ? ", " + Math.round(g[0].power_limit_w) + " W cap" : ""}` : "not reported") +
+    fact("CPU", sys.cpu) + fact("Memory", sys.ram_gb ? sys.ram_gb + " GB" : "") + fact("OS", sys.os) + fact("Driver", sys.driver) +
+    fact("Tool", M.tool ? M.tool.name + " " + M.tool.version : "") + fact("Power sampling", M.gpu_local ? "local nvidia-smi, every 250 ms" : "none (remote endpoint)");
+  $("cmd").innerHTML = (M.engine.command ? `<h3 style="margin-top:26px">Server command</h3><pre class="code"></pre>` : "") + (M.engine.notes ? `<h3 style="margin-top:22px">Notes from the submitter</h3><p class="muted" id="notes"></p>` : "");
+  if (M.engine.command) $("cmd").querySelector("pre").textContent = M.engine.command;
+  if (M.engine.notes) $("notes").textContent = M.engine.notes;
+  const ok = run.checks.filter(c => c.ok).length;
+  $("chkTitle").textContent = `${ok} of ${run.checks.length} checks passed`;
+  $("checks").innerHTML = run.checks.map(c => `<li class="${c.ok ? "ok" : "no"}"><b>${c.ok ? "✓" : "!"}</b><span>${e(c.name)}<span class="faint"> · ${e(c.detail)}</span></span></li>`).join("");
+  $("bundle").href = `/api/runs/${encodeURIComponent(run.id)}/bundle`;
+})();
+</script>
+</body>
+</html>

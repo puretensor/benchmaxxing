@@ -1,0 +1,8 @@
+name: Suite idea
+description: A scene, metric or check you want
+labels: [idea]
+body:
+  - type: textarea
+    id: idea
+    attributes: {label: The idea, description: "What it measures and why it matters for real serving."}
+    validations: {required: true}

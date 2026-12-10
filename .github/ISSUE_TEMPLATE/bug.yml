@@ -1,0 +1,14 @@
+name: Bug
+description: Something in bmx.py, the site or the API is broken
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes: {label: What happened, description: "What you ran, what you expected, what you got. Paste the error."}
+    validations: {required: true}
+  - type: input
+    id: version
+    attributes: {label: bmx version, placeholder: "the Tool line on your run page, or VERSION at the top of bmx.py"}
+  - type: input
+    id: engine
+    attributes: {label: Engine and version, placeholder: "vLLM 0.x, SGLang, llama.cpp b..., ..."}

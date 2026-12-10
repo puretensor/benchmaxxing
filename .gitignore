@@ -1,0 +1,6 @@
+devdata/
+devkey.json
+prodkey.json
+*.log
+__pycache__/
+*.bmx.gz

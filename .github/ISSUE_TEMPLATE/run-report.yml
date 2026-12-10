@@ -1,0 +1,12 @@
+name: Report a run
+description: A run on the board looks wrong, faked or misdescribed
+labels: [run-report]
+body:
+  - type: input
+    id: run
+    attributes: {label: Run link, placeholder: "https://benchmaxxing.io/run/..."}
+    validations: {required: true}
+  - type: textarea
+    id: why
+    attributes: {label: What looks off, description: "Point at the trace, timing or numbers. Every bundle is downloadable from the run page."}
+    validations: {required: true}
