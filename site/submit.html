@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Submit a run · Benchmaxxing</title>
 <meta name="description" content="Run the Benchmaxxing suite on your own inference server and put the result on the leaderboard.">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/style.css?v=e9f322da">
+<link rel="icon" href="/favicon.svg?v=130" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css?v=130">
 </head>
 <body>
-<main class="wrap page" style="max-width:980px">
+<main class="wrap page guide">
   <div class="kicker">Submit a run</div>
-  <h1 style="font-size:clamp(34px,4.6vw,58px)">Your server. Our suite.<br><em>Everyone's leaderboard.</em></h1>
+  <h1 style="font-size:clamp(34px,4.6vw,58px)">Benchmark your server</h1>
   <p class="lede">Any OpenAI-compatible streaming server works: vLLM, SGLang, llama.cpp, TensorRT-LLM, Flare, your own. The full suite takes a few minutes on a fast box. Allow longer on small hardware, and skip scenes your model's context window can't hold.</p>
 
   <div class="steps" style="margin-top:36px">
@@ -19,11 +19,11 @@
       <h3>Get a key</h3>
       <p>Pick a public handle. It shows on every run you submit. Contact is optional and never shown; we only use it if something about a run needs a word.</p>
       <form id="kf" class="row" style="margin-top:14px" autocomplete="off">
-        <input type="text" id="handle" placeholder="handle" required pattern="[a-z0-9][a-z0-9_\-]{2,23}" style="width:200px" aria-label="Handle">
-        <input type="text" id="contact" placeholder="email or X handle (optional)" style="flex:1;min-width:200px" aria-label="Contact">
+        <label>Public handle<input type="text" id="handle" placeholder="e.g. tensorlab" required pattern="[a-z0-9][a-z0-9_\-]{2,23}" title="3–24 lowercase letters, numbers, underscores or hyphens. Start with a letter or number." autocapitalize="none" spellcheck="false"></label>
+        <label>Contact (optional)<input type="text" id="contact" placeholder="Email or X handle"></label>
         <button class="btn pri" type="submit">Create key</button>
       </form>
-      <div id="kout"></div>
+      <div id="kout" role="status"></div>
     </div>
     <div class="step">
       <h3>Get the tool</h3>
@@ -69,23 +69,25 @@ python3 bmx.py run --base https://my-box:8000 --hf-id ... \
     </ul>
   </section>
 </main>
-<script src="/app.js?v=e9f322da"></script>
+<script src="/app.js?v=130"></script>
 <script>
 (async () => {
   const s = await BMX.api("/api/suite").catch(() => null);
   if (s && s.tool_sha256) document.getElementById("sha").textContent = "# should print " + s.tool_sha256 + " (bmx " + s.tool_version + ")";
   document.getElementById("kf").onsubmit = async ev => {
     ev.preventDefault();
+    const submit = ev.currentTarget.querySelector("button");
+    submit.disabled = true;
     const out = document.getElementById("kout"); out.innerHTML = "";
     try {
       const r = await BMX.api("/api/keys", {method: "POST", headers: {"Content-Type": "application/json"},
         body: JSON.stringify({handle: document.getElementById("handle").value.trim().toLowerCase(), contact: document.getElementById("contact").value.trim()})});
-      out.innerHTML = `<div class="keybox"><div class="faint" style="font:600 11px var(--mono);letter-spacing:.12em;margin-bottom:6px">YOUR KEY FOR @${BMX.esc(r.handle)}. COPY IT NOW: IT IS NOT SHOWN AGAIN.</div><span id="kv"></span></div>
+      out.innerHTML = `<div class="keybox"><div class="faint" style="font:600 11px var(--mono);letter-spacing:.12em;margin-bottom:6px">YOUR KEY FOR @${BMX.esc(r.handle)}. COPY IT NOW. IT ONLY APPEARS ONCE.</div><span id="kv"></span></div>
         <div class="row" style="margin-top:10px"><button class="btn" type="button" id="copy">Copy</button></div>`;
       document.getElementById("kv").textContent = r.key;
-      document.getElementById("copy").onclick = () => navigator.clipboard.writeText(r.key).then(() => document.getElementById("copy").textContent = "Copied");
-      document.getElementById("kf").querySelector("button").disabled = true;
-    } catch (err) { out.innerHTML = `<div class="err"></div>`; out.firstChild.textContent = err.message; }
+      document.getElementById("copy").onclick = () => navigator.clipboard.writeText(r.key).then(() => document.getElementById("copy").textContent = "Copied").catch(() => document.getElementById("copy").textContent = "Select the key above to copy it manually");
+      document.getElementById("handle").readOnly = true;
+    } catch (err) { submit.disabled = false; out.innerHTML = `<div class="err"></div>`; out.firstChild.textContent = err.message; }
   };
 })();
 </script>

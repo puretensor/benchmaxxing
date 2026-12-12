@@ -5,16 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Leaderboard · Benchmaxxing</title>
 <meta name="description" content="Inference leaderboard: total and per-agent throughput, first-token latency, long-context reading and energy, computed from full token traces.">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/style.css?v=e9f322da">
+<link rel="icon" href="/favicon.svg?v=130" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css?v=130">
 </head>
 <body>
 <main class="wrap page">
   <div class="kicker">Leaderboard</div>
-  <h2 id="title">64 agents at once</h2>
+  <h1 id="title">64 agents at once</h1>
   <p class="sub" id="desc"></p>
-  <div class="filters"><div class="pills" id="scenes"></div></div>
-  <div class="filters">
+  <div class="filters"><div class="pills" id="scenes" role="group" aria-label="Workload"></div></div>
+  <div class="filters choices">
     <select id="model" aria-label="Model"><option value="">All models</option></select>
     <select id="gpu" aria-label="GPU"><option value="">All GPUs</option></select>
     <select id="engine" aria-label="Engine"><option value="">All engines</option></select>
@@ -22,33 +22,37 @@
       <option value="agg_tps">Sort: total tok/s</option><option value="per_agent_tps">Sort: per agent</option>
       <option value="ttft">Sort: first token</option><option value="efficiency">Sort: tok/J</option></select>
     <label class="chk"><input type="checkbox" id="verified"> Verified only</label>
-    <label class="chk"><input type="checkbox" id="all"> Every run (not just each setup's best)</label>
+    <label class="chk"><input type="checkbox" id="all"> All runs</label>
+    <button class="more" id="reset" type="button">Reset filters</button>
   </div>
-  <div class="tbl-wrap" id="board"></div>
+  <div class="tbl-wrap" id="board" aria-live="polite"></div>
   <p class="faint" style="font-size:13px;margin-top:14px">Total: all tokens written divided by send-to-last-finish time. Per agent: median of each agent's writing speed after its first token. Peak read: the engine's prompt-token counter over its busiest second, or prompt tokens over the slowest first token when the engine has no counter. tok/J: tokens per joule of GPU energy, for scenes of 5 s or more with local power sampling. <a href="/method">Method</a></p>
 </main>
-<script src="/app.js?v=e9f322da"></script>
+<script src="/app.js?v=130"></script>
 <script>
 (async () => {
   const DESC = {
     c1: "One coding task, cold. The single-agent speed most leaderboards stop at.",
-    c8: "Eight different coding tasks sent at the same moment, every prompt cold, 1,100 tokens each.",
-    c16: "Sixteen different coding tasks at once, every prompt cold, 1,100 tokens each.",
-    c32: "Thirty-two different coding tasks at once, every prompt cold, 1,100 tokens each.",
-    c64: "Sixty-four different coding tasks at once, every prompt cold, 1,100 tokens each. This is serving, not a speed test.",
-    ctx32k: "Sixteen code reviews at once, each over about 32K tokens of real source read cold, 900 tokens each.",
-    ctx128k: "One code review over about 125K tokens of real source, read cold, 1,500 tokens out.",
+    c8: "Eight different coding tasks sent at the same moment, every prompt cold, up to 1,100 tokens each.",
+    c16: "Sixteen different coding tasks at once, every prompt cold, up to 1,100 tokens each.",
+    c32: "Thirty-two different coding tasks at once, every prompt cold, up to 1,100 tokens each.",
+    c64: "Sixty-four different coding tasks at once, every prompt cold, up to 1,100 tokens each.",
+    ctx32k: "Sixteen code reviews at once, each over about 32K tokens of real source read cold, up to 900 tokens each.",
+    ctx128k: "One code review over about 125K tokens of real source, read cold, up to 1,500 tokens out.",
   };
   const Q = new URLSearchParams(location.search);
-  const st = {scene: Q.get("scene") || "c64", model: Q.get("model") || "", gpu: Q.get("gpu") || "", engine: Q.get("engine") || "",
+  const st = {scene: BMX.goodScene(Q.get("scene")) ? Q.get("scene") : "c64", model: Q.get("model") || "", gpu: Q.get("gpu") || "", engine: Q.get("engine") || "",
     sort: Q.get("sort") || "agg_tps", verified: Q.get("status") === "verified", all: Q.get("best") === "0"};
   const $ = id => document.getElementById(id);
-  $("scenes").innerHTML = BMX.SCENES.map(([id, n]) => `<button data-s="${id}">${n}</button>`).join("");
-  const f = await BMX.api("/api/facets");
+  $("scenes").innerHTML = BMX.scenes(st.scene);
+  let request = 0;
+  if (![...$("sort").options].some(o => o.value === st.sort)) st.sort = "agg_tps";
+  const f = await BMX.api("/api/facets").catch(() => ({hf_id: [], gpu_name: [], engine: []}));
   const fill = (el, vals, fn = x => x) => vals.forEach(v => { const o = document.createElement("option"); o.value = v; o.textContent = fn(v); el.append(o); });
   fill($("model"), f.hf_id, BMX.model); fill($("gpu"), f.gpu_name); fill($("engine"), f.engine);
   async function load() {
     $("model").value = st.model; $("gpu").value = st.gpu; $("engine").value = st.engine; $("sort").value = st.sort;
+    $("reset").disabled = !(st.verified || st.all || st.model || st.gpu || st.engine || st.sort !== "agg_tps");
     $("verified").checked = st.verified; $("all").checked = st.all;
     document.querySelectorAll("#scenes button").forEach(b => b.setAttribute("aria-pressed", b.dataset.s === st.scene));
     $("title").textContent = BMX.sceneName(st.scene) + (st.scene.startsWith("c") && st.scene !== "c1" && !st.scene.startsWith("ctx") ? " at once" : "");
@@ -57,14 +61,22 @@
     if (st.model) p.set("model", st.model); if (st.gpu) p.set("gpu", st.gpu); if (st.engine) p.set("engine", st.engine);
     if (st.verified) p.set("status", "verified");
     history.replaceState(null, "", "?" + p.toString());
-    $("board").innerHTML = `<div class="empty">Loading…</div>`;
-    const r = await BMX.api("/api/board?" + p.toString());
-    $("board").innerHTML = BMX.boardTable(r.rows);
+    const ticket = ++request;
+    $("board").setAttribute("aria-busy","true");
+    try {
+      const r = await BMX.api("/api/board?" + p.toString());
+      if (ticket === request) $("board").innerHTML = BMX.boardTable(r.rows, {sort: st.sort});
+    } catch {
+      if (ticket === request) $("board").textContent = "Could not load results. Try another filter or reload.";
+    } finally {
+      if (ticket === request) $("board").removeAttribute("aria-busy");
+    }
   }
   $("scenes").onclick = e => { const b = e.target.closest("button"); if (b) { st.scene = b.dataset.s; load(); } };
   for (const k of ["model", "gpu", "engine", "sort"]) $(k).onchange = () => { st[k] = $(k).value; load(); };
   $("verified").onchange = () => { st.verified = $("verified").checked; load(); };
   $("all").onchange = () => { st.all = $("all").checked; load(); };
+  $("reset").onclick = () => { Object.assign(st, {model:"", gpu:"", engine:"", sort:"agg_tps", verified:false, all:false}); load(); };
   load();
 })();
 </script>

@@ -4,21 +4,23 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Run · Benchmaxxing</title>
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/style.css?v=e9f322da">
+<link rel="icon" href="/favicon.svg?v=130" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css?v=130">
 </head>
 <body>
 <main>
-<div class="wrap page" style="padding-bottom:24px">
+<div class="wrap page run-head">
   <div class="kicker" id="kick">Run</div>
-  <h2 id="title" style="font-size:clamp(28px,4vw,52px)">Loading…</h2>
-  <div class="row muted" id="byline"></div>
+  <h1 id="title" style="font-size:clamp(28px,4vw,52px)">Loading…</h1>
+  <div class="nocap" id="hardware"></div>
+  <div class="row muted nocap" id="byline"></div>
 </div>
 <div class="wrap"><div id="replay"></div></div>
-<section><div class="wrap">
+
+<section id="results"><div class="wrap">
   <div class="kicker">Results</div>
   <h2>Every scene in this run</h2>
-  <div class="tbl-wrap" id="scenes"></div>
+  <div class="tbl-wrap" id="scenes" tabindex="0" role="region" aria-label="All workload results"></div>
 </div></section>
 <section><div class="wrap">
   <div class="kicker">Setup</div>
@@ -34,8 +36,8 @@
   <div class="row" style="margin-top:24px"><a class="btn" id="bundle" href="#">Download the full bundle</a><span class="faint" style="font-size:13px">Every prompt hash, every token and timestamp, and the telemetry. Gzip JSON, format bmx/1.</span></div>
 </div></section>
 </main>
-<script src="/app.js?v=e9f322da"></script>
-<script src="/replay.js?v=e9f322da"></script>
+<script src="/app.js?v=130"></script>
+<script src="/replay.js?v=130"></script>
 <script>
 (async () => {
   const $ = id => document.getElementById(id), e = BMX.esc, f = BMX.fmt;
@@ -43,17 +45,28 @@
   const id = Q.get("id") || decodeURIComponent(location.pathname.split("/").filter(Boolean).pop() || "");
   let run;
   try { run = await BMX.api("/api/runs/" + encodeURIComponent(id)); }
-  catch (err) { $("title").textContent = "Run not found"; $("byline").textContent = String(err.message); return; }
+  catch (err) { $("title").textContent = "Run not found"; $("byline").textContent = String(err.message); document.querySelectorAll("section").forEach(s => s.hidden = true); return; }
   document.title = BMX.model(run.hf_id) + " on " + run.hardware + " · Benchmaxxing";
   $("kick").textContent = "Run " + run.id;
-  $("title").innerHTML = `${e(BMX.model(run.hf_id))} <span class="muted" style="font-weight:600">on</span> ${e(run.hardware)}`;
-  $("byline").innerHTML = `<span class="badge ${e(run.status)}">${e(run.status)}</span><span>${e(run.engine || "")} ${e(run.engine_version || "")}</span><span>·</span><span>${e(run.quant || "")}</span><span>·</span><span>by ${e(run.handle)}</span><span>·</span><span>${BMX.date(run.created)}</span>`;
+  $("title").textContent = BMX.model(run.hf_id);
+  $("hardware").textContent = run.hardware;
+  $("byline").innerHTML = `${BMX.badge(run.status)}<span>${e(run.engine || "")} ${e(run.engine_version || "")}</span><span>·</span><span>${e(run.quant || "")}</span><span>·</span><span>by ${e(run.handle)}</span><span>·</span><span>${BMX.date(run.created)}</span>`;
   const cap = Q.has("capture");
   if (cap) $("title").innerHTML = `${e(BMX.model(run.hf_id))} · ${e(run.hardware)} · ${e(run.engine)}. <em>Recorded live.</em>`;
-  window.REPLAY = BMX.mountReplay($("replay"), run, {capture: cap, scene: Q.get("scene")});
+  window.REPLAY = BMX.mountReplay($("replay"), run, {
+    capture: cap, scene: Q.get("scene"),
+    onScene: s => {
+      Q.set("scene", s);
+      history.replaceState(null, "", "?" + Q.toString() + location.hash);
+    }
+  });
   const order = ["c1", "c8", "c16", "c32", "c64", "ctx32k", "ctx128k"].filter(s => run.scenes[s]);
   $("scenes").innerHTML = `<table><thead><tr><th class="l">Scene</th><th>Total tok/s</th><th>Per agent</th><th>First token</th><th>p90 first token</th><th>Peak read</th><th>Prompt tokens</th><th>Written</th><th>Wall</th><th>Power</th><th>tok/J</th><th class="l">Status</th></tr></thead><tbody>` +
-    order.map(s => { const m = run.scenes[s]; return `<tr><td class="l">${e(BMX.sceneName(s))}</td><td class="t">${f(m.agg_tps)}</td><td>${f(m.per_agent_tps)}</td><td>${BMX.ttft(m.ttft_median_s)}</td><td>${BMX.ttft(m.ttft_p90_s)}</td><td class="c">${f(m.peak_prefill_tps)}</td><td>${f(m.prompt_tokens)}</td><td>${f(m.generated)}</td><td>${(+m.wall_s).toFixed(1)} s</td><td>${m.avg_power_w != null ? f(m.avg_power_w) + " W" : "–"}</td><td>${m.tok_per_joule != null ? (+m.tok_per_joule).toFixed(2) : "–"}</td><td class="l"><span class="badge ${e(m.status)}">${e(m.status)}</span></td></tr>`; }).join("") + `</tbody></table>`;
+    order.map(s => { const m = run.scenes[s]; return `<tr><td class="l"><a href="#replay" data-scene="${s}">${e(BMX.sceneName(s))}</a></td><td class="t">${f(m.agg_tps)}</td><td>${f(m.per_agent_tps)}</td><td>${BMX.ttft(m.ttft_median_s)}</td><td>${BMX.ttft(m.ttft_p90_s)}</td><td class="c">${f(m.peak_prefill_tps)}</td><td>${f(m.prompt_tokens)}</td><td>${f(m.generated)}</td><td>${(+m.wall_s).toFixed(1)} s</td><td>${m.avg_power_w != null ? f(m.avg_power_w) + " W" : "–"}</td><td>${m.tok_per_joule != null ? (+m.tok_per_joule).toFixed(2) : "–"}</td><td class="l">${BMX.badge(m.status)}</td></tr>`; }).join("") + `</tbody></table>`;
+  $("scenes").onclick = ev => {
+    const link = ev.target.closest("[data-scene]");
+    if (link) window.REPLAY.select(link.dataset.scene);
+  };
   const M = run.meta, sys = M.system || {}, g = sys.gpus || [];
   const fact = (k, v) => v ? `<div class="fact"><div class="k">${k}</div><div class="v">${e(v)}</div></div>` : "";
   $("facts").innerHTML = fact("Model", run.hf_id) + fact("Weights", [run.quant, M.model.revision].filter(Boolean).join(" · ")) +
