@@ -32,6 +32,8 @@ const icons = {
   again: "M3 12a9 9 0 1 0 3-6.7L3 8m0-6v6h6",
   check: "m6 12 4 4 8-8",
   menu: "M3 7h18M3 17h18",
+  moon: "M20.9 13.35A9 9 0 0 1 10.65 3.1 9 9 0 1 0 20.9 13.35Z",
+  sun: "M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5",
   grid: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
   code: "m7 7-5 5 5 5m10 0 5-5-5-5m-3-14L10 21",
   wave: "M2 10v4m4-9v14m4-11v8m4-14v20m4-15v10m4-7v4",
@@ -56,9 +58,12 @@ function siteChrome() {
       <div id="navLinks">${link("/", "Overview")}${link("/board", "Leaderboard")}${link("/method", "Methodology")}
         <a class="github" href="${github}"><img src="/assets/github.svg" width="19" height="19" alt="">GitHub ${BMX.icon("external")}</a>
       </div>
-    </nav>${link("/submit", BMX.icon("plus") + "Submit a run", "btn dark")}
+    </nav>
+    <button type="button" id="themeToggle" aria-label="Dark mode">${BMX.icon("moon")}${BMX.icon("sun")}</button>
+    ${link("/submit", BMX.icon("plus") + '<span>Submit<span class="submit-detail"> a run</span></span>', "btn dark")}
   </div>`;
   document.body.prepend(hd);
+  BMX.bindTheme(hd.querySelector("#themeToggle"));
   const links = hd.querySelector("#navLinks"), toggle = hd.querySelector("#navToggle");
   const narrow = matchMedia("(max-width: 61rem)");
   const popover = "popover" in HTMLElement.prototype;

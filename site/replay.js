@@ -11,7 +11,7 @@ BMX.mountReplay = (root, run, opts = {}) => {
   const {icon} = BMX;
   root.innerHTML = `<div class="bar-head">
     <div class="pills tabs" role="group" aria-label="Replay workload"></div>
-    <button type="button" class="switch" data-a="view" aria-pressed="false">${icon("grid")} All streams</button>
+    <button type="button" class="switch" data-a="view" hidden></button>
   </div>
   <div role="status" class="message">Loading token trace…</div>
   <div class="player" hidden>
@@ -44,7 +44,7 @@ BMX.mountReplay = (root, run, opts = {}) => {
         <pre tabindex="0" aria-label="Recorded agent output"></pre>
       </div>
     </div>
-    <div class="grid" hidden></div><div class="card" hidden></div>
+    <div class="grid" role="region" aria-label="All streams" tabindex="0" hidden></div><div class="card" hidden></div>
   </div>
   <div class="snote"></div>
   <div class="summary" hidden></div></div>`;
@@ -58,7 +58,7 @@ BMX.mountReplay = (root, run, opts = {}) => {
   const cache = {};
   let S = null, t = -1, lastWall = null, raf = 0, ngpu = 0, ticket = 0;
   let playing = !capture && !matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let visible = false, selected = 0, all = capture;
+  let visible = false, selected = 0, preferAll = true;
   const summary = q(".summary");
 
   function focusAgent(index) {
@@ -79,14 +79,14 @@ BMX.mountReplay = (root, run, opts = {}) => {
     const end = Math.max(...d.streams.map(s => s.end));
     grid.replaceChildren(); map.replaceChildren(); agent.replaceChildren();
     const n = d.streams.length, c = cols(n), [fs, hs] = sizes(n);
-    grid.style.gridTemplateColumns = `repeat(${c},minmax(0,1fr))`;
-    grid.style.gridTemplateRows = `repeat(${Math.ceil(n / c)},minmax(0,1fr))`;
+    grid.style.setProperty("--columns", c);
+    grid.style.setProperty("--rows", Math.ceil(n / c));
+    grid.scrollTop = 0;
     grid.style.setProperty("--fs", fs + "px"); grid.style.setProperty("--hs", hs + "px");
     ngpu = d.gpu.length ? d.gpu[0][1].length : 0;
     q(".agent-list").hidden = n === 1;
     q(".inspector").classList.toggle("solo", n === 1);
     view.hidden = n === 1;
-    if (n === 1 && !capture) all = false;
     K("w").textContent = "–";
     gbar.innerHTML = "<i><b></b></i>".repeat(ngpu);
     const panes = d.streams.map((s, i) => {
@@ -131,7 +131,7 @@ BMX.mountReplay = (root, run, opts = {}) => {
         if (st === "read") p.pre.innerHTML = `<div class="rd">reading ${fmt(s.prompt)} tokens<div class="bar"><b></b></div></div>`;
         if (st === "wait") p.pre.textContent = "";
       }
-      if (!all) {
+      if (grid.hidden) {
         if (p === S.panes[selected]) {
           const output = st === "wait" ? "Waiting for request…" : st === "read" ? "Reading " + fmt(s.prompt) + " input tokens…" : p.buf;
           if (term.textContent !== output) {
@@ -212,10 +212,10 @@ BMX.mountReplay = (root, run, opts = {}) => {
   }
 
   function displayMode() {
+    const all = capture || (preferAll && S.panes.length > 1);
     grid.hidden = !all;
     q(".inspector").hidden = all;
     cardEl.hidden = !capture;
-    view.setAttribute("aria-pressed", all);
     view.innerHTML = all ? icon("code") + " Single stream" : icon("grid") + " All streams";
     q(".snote").textContent = "Cyan indicates reading, blue indicates writing and green indicates completion.";
     focusAgent(selected);
@@ -227,7 +227,7 @@ BMX.mountReplay = (root, run, opts = {}) => {
     const resume = playing || (S && t >= S.end && !capture && !matchMedia("(prefers-reduced-motion: reduce)").matches);
     cancelAnimationFrame(raf);
     S = null;
-    view.disabled = true;
+    view.hidden = true;
     root.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-pressed", b.dataset.s === sid));
     const message = q(".message");
     message.textContent = "Loading token trace…";
@@ -247,7 +247,6 @@ BMX.mountReplay = (root, run, opts = {}) => {
     S = build(cache[sid], m);
     message.hidden = true;
     q(".player").hidden = false;
-    view.disabled = false;
     t = capture ? -0.6 : 0;
     selected = 0;
     track.max = S.end;
@@ -266,7 +265,7 @@ BMX.mountReplay = (root, run, opts = {}) => {
     if (b && b.getAttribute("aria-pressed") !== "true") select(b.dataset.s);
   };
   agent.onchange = () => focusAgent(Number(agent.value));
-  view.onclick = () => { all = !all; displayMode(); };
+  view.onclick = () => { preferAll = !preferAll; displayMode(); };
   play.onclick = () => { if (t >= S.end) render(0); setPlaying(!playing); };
   q('[data-a="again"]').onclick = () => { render(0); setPlaying(true); };
   track.oninput = () => { render(Number(track.value)); lastWall = null; };

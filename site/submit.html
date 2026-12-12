@@ -6,7 +6,8 @@
 <title>Submit a run · Benchmaxxing</title>
 <meta name="description" content="Run the Benchmaxxing suite on your own inference server and put the result on the leaderboard.">
 <link rel="icon" href="/favicon.svg?v=130" type="image/svg+xml">
-<link rel="stylesheet" href="/style.css?v=130">
+<script src="/theme.js?v=140"></script>
+<link rel="stylesheet" href="/style.css?v=140">
 </head>
 <body>
 <main class="wrap page guide">
@@ -69,7 +70,7 @@ python3 bmx.py run --base https://my-box:8000 --hf-id ... \
     </ul>
   </section>
 </main>
-<script src="/app.js?v=130"></script>
+<script src="/app.js?v=140"></script>
 <script>
 (async () => {
   const s = await BMX.api("/api/suite").catch(() => null);

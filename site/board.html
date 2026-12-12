@@ -6,7 +6,8 @@
 <title>Leaderboard · Benchmaxxing</title>
 <meta name="description" content="Inference leaderboard: total and per-agent throughput, first-token latency, long-context reading and energy, computed from full token traces.">
 <link rel="icon" href="/favicon.svg?v=130" type="image/svg+xml">
-<link rel="stylesheet" href="/style.css?v=130">
+<script src="/theme.js?v=140"></script>
+<link rel="stylesheet" href="/style.css?v=140">
 </head>
 <body>
 <main class="wrap page">
@@ -28,7 +29,7 @@
   <div class="tbl-wrap" id="board" aria-live="polite"></div>
   <p class="faint" style="font-size:13px;margin-top:14px">Total: all tokens written divided by send-to-last-finish time. Per agent: median of each agent's writing speed after its first token. Peak read: the engine's prompt-token counter over its busiest second, or prompt tokens over the slowest first token when the engine has no counter. tok/J: tokens per joule of GPU energy, for scenes of 5 s or more with local power sampling. <a href="/method">Method</a></p>
 </main>
-<script src="/app.js?v=130"></script>
+<script src="/app.js?v=140"></script>
 <script>
 (async () => {
   const DESC = {
