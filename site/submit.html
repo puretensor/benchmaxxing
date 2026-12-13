@@ -61,9 +61,9 @@ python3 bmx.py run --base https://my-box:8000 --hf-id ... \
     <h2 style="font-size:30px">Getting a clean run</h2>
     <ul class="rules">
       <li><b>Keep the server quiet.</b> Other traffic during a run makes your numbers worse, and the timing shows it.</li>
-      <li><b>Exact token timing.</b> The tool asks for per-chunk token counts (<code>stream_options.continuous_usage_stats</code>). vLLM, SGLang and Flare send them. Where a server doesn't, timing is estimated from chunk counts and the run says so.</li>
+      <li><b>Exact token timing.</b> The tool asks for per-chunk token counts (<code>stream_options.continuous_usage_stats</code>). vLLM, SGLang and Flare send them. llama.cpp streams one token per chunk instead, which the server confirms against its own final count. Where neither holds, timing is estimated from chunk counts and the run says so.</li>
       <li><b>Thinking off.</b> The tool sends <code>chat_template_kwargs: {"enable_thinking": false}</code>. Use <code>--think-kwarg thinking</code> if your template uses another key, or <code>--think-kwarg ''</code> to send none.</li>
-      <li><b>Prefix caching can stay on.</b> Every prompt begins with a fresh line, so the cache can't help, and the check for cold prompts confirms it.</li>
+      <li><b>Prefix caching can stay on.</b> Every prompt opens with a run tag, so a cache can reuse only the chat template and that tag, which the check for cold prompts allows for and which cannot help your numbers.</li>
       <li><b>Limits.</b> 30 runs a day per key, bundles up to 30 MB, and runs submitted within 12 hours of their challenge.</li>
       <li><b>API.</b> <code>GET /api/suite</code>, <code>/api/board?scene=c64</code>, <code>/api/runs/&lt;id&gt;</code>, <code>/api/runs/&lt;id&gt;/trace/&lt;scene&gt;</code>, <code>/api/runs/&lt;id&gt;/bundle</code>. All read endpoints are open.</li>
       <li><b>Stuck, or something looks wrong?</b> Open an issue on <a href="https://github.com/puretensor/benchmaxxing/issues">GitHub</a>. The tool, site and server are all there, MIT licensed.</li>

@@ -29,7 +29,7 @@ import sys
 import time
 import urllib.request
 
-VERSION = "1.0.1"
+VERSION = "1.0.2"
 API = os.environ.get("BMX_API", "https://benchmaxxing.io")
 SUITE = "bmx-suite-1"
 CORPUS_SHA256 = None  # filled from the server's suite description; checked after download
@@ -82,6 +82,12 @@ def build_prompt(scene, i, nonce, corpus=None):
         return head + corpus[off:off + n] + "\n\n" + CTX_TASK
     return head + ("Write %s in %s. Production quality: types, error handling, and unit tests. Output the code with "
                    "brief comments, no long preamble." % (TASKS[i % len(TASKS)], LANGS[(i // len(TASKS)) % len(LANGS)]))
+
+
+def shared_head(scene, nonce):
+    """The part of build_prompt's first line that every stream of a scene shares. A prefix cache may legitimately
+    reuse it (plus the chat template) across streams; the server's cold check allows for exactly that."""
+    return "[bmx %s %s " % (nonce, scene)
 
 
 def sha(s):
@@ -137,7 +143,7 @@ COUNTERS = {  # engine: (generated tokens, prompt tokens) counter names; label s
 
 
 def get(url, timeout=10):
-    with urllib.request.urlopen(url, timeout=timeout) as r:
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "bmx/" + VERSION}), timeout=timeout) as r:
         return r.read().decode(errors="replace")
 
 
@@ -219,6 +225,9 @@ async def run_scene(base, model, scene, nonce, corpus, engine, gpu_local, think_
                     if u.get("completion_tokens") is not None:
                         r_["completion_tokens"] = u["completion_tokens"]
         r_["end"] = time.perf_counter() - t0
+        # usage_final: the token count came from the server, not from counting chunks. With it the server can tell
+        # an engine that streams one token per chunk (llama.cpp) from a real estimate.
+        r_["usage_final"] = r_.get("completion_tokens") is not None
         if r_.get("completion_tokens") is None:
             r_["completion_tokens"] = chunks
         if not timing["exact"] and chunks:  # rescale chunk counts to the server's final token count
@@ -291,7 +300,9 @@ def load_corpus(suite):
     if not os.path.exists(cache) or hashlib.sha256(open(cache, "rb").read()).hexdigest() != suite["corpus_sha256"]:
         os.makedirs(os.path.dirname(cache), exist_ok=True)
         print("downloading the suite corpus (%.1f MB) ..." % (suite["corpus_bytes"] / 1e6), file=sys.stderr)
-        with urllib.request.urlopen(API + suite["corpus_url"], timeout=120) as r, open(cache, "wb") as f:
+        # name ourselves: the site's CDN refuses Python's default user agent (bmx 1.0.1 got HTTP 403 here)
+        req = urllib.request.Request(API + suite["corpus_url"], headers={"User-Agent": "bmx/" + VERSION})
+        with urllib.request.urlopen(req, timeout=120) as r, open(cache, "wb") as f:
             f.write(r.read())
         if hashlib.sha256(open(cache, "rb").read()).hexdigest() != suite["corpus_sha256"]:
             sys.exit("corpus checksum mismatch")
@@ -312,6 +323,9 @@ def cmd_run(a):
     suite = api("/api/suite")
     if suite["version"] != SUITE:
         sys.exit("this bmx speaks %s, the server runs %s: download the current bmx.py" % (SUITE, suite["version"]))
+    if suite.get("tool_version") and suite["tool_version"] != VERSION:
+        print("note: bmx %s is available (this is %s). Update with: curl -O %s/bmx.py"
+              % (suite["tool_version"], VERSION, API), file=sys.stderr)
     corpus = load_corpus(suite) if any("ctx_chars" in SCENES[s] for s in scenes) else None
     models = json.loads(get(base + "/v1/models"))["data"]
     model = a.model or models[0]["id"]

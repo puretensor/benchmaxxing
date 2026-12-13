@@ -53,10 +53,10 @@
     <ul class="rules">
       <li><b>Sent together:</b> all agents in a scene started within 2 seconds of each other.</li>
       <li><b>Ran together:</b> when the first agent finished, at least 90% were still running.</li>
-      <li><b>Cold:</b> the server reported no meaningful prefix-cache hits (2% of the prompt, or 16 tokens, at most).</li>
+      <li><b>Cold:</b> the server reported no meaningful prefix-cache hits. A cache may reuse only what every stream shares: the chat template and the run tag that opens each prompt (32 tokens plus the tag), or 2% of a long prompt.</li>
       <li><b>Distinct:</b> at least 80% of outputs in a scene differ from each other.</li>
       <li><b>Plausible:</b> 1.2 to 12 characters per token, and no agent over 4,000 tok/s.</li>
-      <li><b>Exact timing:</b> per-chunk token counts came from the server, not estimated from chunks.</li>
+      <li><b>Exact timing:</b> the server sent a running token count with every chunk, or (llama.cpp) its own final count shows each chunk carried one token, with at most 2% of tokens arriving two to a chunk. Headline numbers never depend on this; they use the server's token count and the stream timestamps.</li>
     </ul>
     <h3 style="margin-top:22px">What checks can't do</h3>
     <p class="muted" style="max-width:80ch">Nothing run on your own hardware can be proven from the outside. A determined faker could write a bundle by hand. What we can do is make faking expensive and visible: every run publishes its full trace, so its output, timing and pacing are open to anyone, and odd ones are easy to spot. We hide runs that turn out false, and disable keys that submit them.</p>

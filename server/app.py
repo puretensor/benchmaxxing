@@ -132,6 +132,40 @@ def gpu_short(name):
 
 
 # ---------- metrics and checks ----------
+COLD_TEMPLATE_TOKENS = 32  # chat-template tokens ahead of the prompt that a prefix cache may share across streams
+
+
+PAIRED_MAX = 0.02  # share of a scene's tokens that may arrive two to a chunk for "one per chunk" timing
+
+
+def timing_mode(sc):
+    """('exact' | 'one per chunk' | 'chunk', tokens that arrived paired, total tokens).
+    'exact': the server reported a running token count with every chunk.
+    'one per chunk': it did not (llama.cpp), but the server's own final count shows chunks carried one token each,
+    apart from at most PAIRED_MAX of tokens that came two to a chunk (held back to finish a multi-byte character, for
+    example). Chunk times are then token times to within one chunk. The headline numbers never depend on this: they use
+    the server's token count and the stream timestamps.
+    'chunk': token times are an estimate."""
+    st = sc.get("streams") or []
+    total = sum(s.get("completion_tokens") or 0 for s in st)
+    if sc.get("token_timing") == "exact":
+        return "exact", 0, total
+
+    def from_server(s):  # bmx >= 1.0.2 says so; older bundles: usage arrived iff prompt_tokens was set
+        return s["usage_final"] if "usage_final" in s else bool(s.get("prompt_tokens"))
+    paired = sum((s.get("completion_tokens") or 0) - len(s.get("events") or []) for s in st)
+    if st and total and all(from_server(s) and 0.95 * s["completion_tokens"] <= len(s.get("events") or []) <= s["completion_tokens"]
+                            for s in st) and paired <= PAIRED_MAX * total:
+        return "one per chunk", paired, total
+    return "chunk", paired, total
+
+
+def cold_allowance(scene, nonce, prompt_tokens):
+    """Cached prompt tokens a stream may report and still count as cold: the chat template plus the run tag every
+    stream of the scene shares (at most one token per character), or 2% of a long prompt."""
+    return max(COLD_TEMPLATE_TOKENS + len(bmx.shared_head(scene, nonce)), 0.02 * prompt_tokens)
+
+
 def scene_metrics(sc, spec):
     st = sc["streams"]
     t0 = min(s["start"] for s in st)
@@ -158,7 +192,7 @@ def scene_metrics(sc, spec):
          "agg_tps": round(gen / wall, 1) if wall > 0 else 0, "per_agent_tps": round(statistics.median(per), 1) if per else 0,
          "ttft_median_s": round(statistics.median(ttfts), 4), "ttft_p90_s": round(ttfts[int(0.9 * (len(ttfts) - 1))], 4),
          "ttft_max_s": round(ttfts[-1], 4), "peak_prefill_tps": round(peak_prefill), "prefill_source": source,
-         "token_timing": sc.get("token_timing")}
+         "token_timing": timing_mode(sc)[0]}
     gpu = tel.get("gpu") or []
     burst = [g for g in gpu if t0 <= g[0] <= t1]
     if len(burst) >= 4 and wall >= 5.0:  # nvidia-smi averages power over ~1 s, so short scenes under-read
@@ -173,8 +207,10 @@ def scene_metrics(sc, spec):
     return m
 
 
-def check_bundle(b, user):
-    """Returns (hard_errors, checks). A hard error rejects the bundle; a failed check flags the run."""
+def check_bundle(b, user, rescore=False):
+    """Returns (hard_errors, checks). A hard error rejects the bundle; a failed check flags the run.
+    rescore=True re-checks a stored bundle: the challenge must still be the owner's and match the nonce, but it is
+    allowed to be used and old."""
     hard, checks = [], []
 
     def chk(name, ok, detail=""):
@@ -191,9 +227,9 @@ def check_bundle(b, user):
         ch = c.execute("SELECT * FROM challenges WHERE id=?", (b.get("challenge") or "",)).fetchone()
     if not ch or ch["user_id"] != user["id"]:
         hard.append("challenge missing or not yours: run bmx with --key so it fetches one")
-    elif ch["used"]:
+    elif ch["used"] and not rescore:
         hard.append("challenge already used: each run needs a fresh one")
-    elif time.time() - ch["created"] > 12 * 3600:
+    elif time.time() - ch["created"] > 12 * 3600 and not rescore:
         hard.append("challenge expired (runs must be submitted within 12 hours)")
     elif ch["nonce"] != b.get("nonce"):
         hard.append("nonce does not match the challenge")
@@ -236,16 +272,25 @@ def check_bundle(b, user):
             active = sum(1 for s in st if s["start"] <= first_end <= s["end"])
             chk("%s: agents ran concurrently" % n, active >= 0.9 * len(st), "%d of %d running at once" % (active, len(st)))
         cached = [(s.get("cached_tokens") or 0, s.get("prompt_tokens") or 0) for s in st]
-        warm = [c_ for c_, p_ in cached if c_ > max(16, 0.02 * p_)]
-        chk("%s: prompts were cold" % n, not warm, "%d of %d streams report cached prompt tokens" % (len(warm), len(st)))
+        warm = [c_ for c_, p_ in cached if c_ > cold_allowance(n, b["nonce"], p_)]
+        hits = sum(1 for c_, _ in cached if c_)
+        chk("%s: prompts were cold" % n, not warm,
+            "%d of %d streams report cached prompt tokens beyond the shared template and run tag" % (len(warm), len(st))
+            if warm else ("no cached prompt tokens" if not hits else
+                          "%d of %d streams reused only the shared template and run tag (at most %d tokens)"
+                          % (hits, len(st), max(c_ for c_, _ in cached))))
         texts = ["".join(e[1] for e in s["events"]) for s in st]
         chk("%s: outputs are distinct" % n, len(set(texts)) >= 0.8 * len(texts), "%d distinct of %d" % (len(set(texts)), len(texts)))
         ratio = sum(len(t) for t in texts) / max(1, sum(s["completion_tokens"] for s in st))
         chk("%s: characters per token plausible" % n, 1.2 <= ratio <= 12, "%.2f chars/token" % ratio)
         m = scene_metrics(sc, spec)
         chk("%s: per-agent speed plausible" % n, m["per_agent_tps"] <= 4000, "%.0f tok/s" % m["per_agent_tps"])
-        chk("%s: token timing from the server" % n, sc.get("token_timing") == "exact",
-            "exact per-chunk counts" if sc.get("token_timing") == "exact" else "estimated from chunk count")
+        tm, paired, total = timing_mode(sc)
+        chk("%s: token timing from the server" % n, tm != "chunk",
+            "exact per-chunk counts" if tm == "exact" else
+            ("one token per chunk, checked against the server's own token count" if not paired else
+             "one token per chunk, checked against the server's own token count (%d of %d tokens arrived two to a chunk)"
+             % (paired, total)) if tm == "one per chunk" else "estimated from chunk count")
     return hard, checks
 
 
@@ -517,3 +562,44 @@ if os.environ.get("BMX_DEV"):  # local development: serve the static site too (n
         return FileResponse(SITE / "run.html")
 
     app.mount("/", StaticFiles(directory=SITE, html=True), name="site")
+
+
+def rescore(ids, dry_run=False):
+    """Re-check stored bundles with the current rules and update each run's checks, status and scene metrics.
+    Used when a check is fixed, so earlier runs are judged by the same rules as new ones."""
+    with db() as c:
+        rows = c.execute("SELECT r.id, r.status, r.user_id FROM runs r" + (" WHERE r.id IN (%s)" % ",".join("?" * len(ids))
+                         if ids else ""), ids).fetchall()
+    for r in rows:
+        p = DATA / "bundles" / (r["id"] + ".bmx.gz")
+        if not p.exists():
+            print(r["id"], "no stored bundle, skipped"); continue
+        b = json.loads(gzip.decompress(p.read_bytes()))
+        with db() as c:
+            u = c.execute("SELECT * FROM users WHERE id=?", (r["user_id"],)).fetchone()
+        hard, checks = check_bundle(b, u, rescore=True)
+        if hard:
+            print(r["id"], "re-check hit hard errors, left unchanged:", hard[:3]); continue
+        status = "verified" if all(c_["ok"] for c_ in checks) else "flagged"
+        failed = [c_["name"] for c_ in checks if not c_["ok"]]
+        print(r["id"], r["status"], "->", status, ("failing: " + "; ".join(failed)) if failed else "")
+        if dry_run:
+            continue
+        with db() as c:
+            c.execute("UPDATE runs SET status=?, checks=? WHERE id=?", (status, json.dumps(checks), r["id"]))
+            for sc in b["scenes"]:
+                n = sc["scene"]
+                sst = "verified" if all(c_["ok"] for c_ in checks if c_["name"].startswith(n + ":")) else "flagged"
+                c.execute("UPDATE scenes SET metrics=?, status=? WHERE run_id=? AND scene=?",
+                          (json.dumps(scene_metrics(sc, bmx.SCENES[n])), sst, r["id"], n))
+
+
+if __name__ == "__main__":
+    import sys
+    args = sys.argv[1:]
+    if not args or args[0] != "rescore":
+        sys.exit("usage: app.py rescore [--dry-run] [--all | RUN_ID ...]")
+    rest = [a for a in args[1:] if a not in ("--dry-run", "--all")]
+    if not rest and "--all" not in args:
+        sys.exit("name run ids or pass --all")
+    rescore(rest, dry_run="--dry-run" in args)
