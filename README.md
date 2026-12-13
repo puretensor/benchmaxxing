@@ -20,6 +20,8 @@ python3 bmx.py run --base http://127.0.0.1:8000 --hf-id Qwen/Qwen3-32B --quant F
 
 Use `--scenes c1,c8,c64` for a quicker pass. The method, metrics and every check are at https://benchmaxxing.io/method
 
+NVIDIA, AMD and Intel GPUs are detected on their own, and their power is sampled for tokens per joule when the server runs on the same machine: nvidia-smi on NVIDIA, the kernel's hwmon readings on AMD and Intel Arc (no ROCm or oneAPI tool required; `amd-smi`, `rocm-smi`, `xpu-smi` or `lspci` only supply nicer names).
+
 ## The suite (`bmx-suite-1`)
 
 | Scene | What it runs |
@@ -44,6 +46,7 @@ Open one at https://github.com/puretensor/benchmaxxing/issues
 | `tool/bmx.py` | The bench tool. One file, needs Python 3.9+ and aiohttp. Also the suite definition the server imports. |
 | `site/` | The static site. `site/bmx.py` is a byte copy of `tool/bmx.py`. |
 | `server/app.py` | FastAPI + SQLite API: keys, challenges, checks, scoring, boards, traces. |
+| `tests/` | `python3 -m unittest discover -s tests`: GPU detection against fake sysfs trees, no GPU needed. |
 
 Run it locally:
 

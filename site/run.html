@@ -74,7 +74,7 @@
     fact("Served as", M.model.served_name) + fact("Engine", [run.engine, run.engine_version].filter(Boolean).join(" ")) +
     fact("GPUs", g.length ? `${g.length}x ${g[0].name}${g[0].vram_gb ? ", " + g[0].vram_gb + " GB" : ""}${g[0].power_limit_w ? ", " + Math.round(g[0].power_limit_w) + " W cap" : ""}` : "not reported") +
     fact("CPU", sys.cpu) + fact("Memory", sys.ram_gb ? sys.ram_gb + " GB" : "") + fact("OS", sys.os) + fact("Driver", sys.driver) +
-    fact("Tool", M.tool ? M.tool.name + " " + M.tool.version : "") + fact("Power sampling", M.gpu_local ? "local nvidia-smi, every 250 ms" : "none (remote endpoint)");
+    fact("Tool", M.tool ? M.tool.name + " " + M.tool.version : "") + fact("Power sampling", M.gpu_local ? (((M.system && M.system.power_source) || "nvidia-smi") + ", every 250 ms") : "none (remote endpoint)");
   $("cmd").innerHTML = (M.engine.command ? `<h3 style="margin-top:26px">Server command</h3><pre class="code"></pre>` : "") + (M.engine.notes ? `<h3 style="margin-top:22px">Notes from the submitter</h3><p class="muted" id="notes"></p>` : "");
   if (M.engine.command) $("cmd").querySelector("pre").textContent = M.engine.command;
   if (M.engine.notes) $("notes").textContent = M.engine.notes;

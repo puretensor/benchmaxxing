@@ -35,7 +35,7 @@
       <li><b>Per agent.</b> For each agent, tokens after the first divided by the time from its first token to its last; the median across agents. What one user of a busy server feels.</li>
       <li><b>First token.</b> From sending a request to its first token, median and 90th percentile across agents. On context scenes this is mostly reading time.</li>
       <li><b>Peak read.</b> The fastest one-second rise of the engine's prompt-token counter during the scene, sampled every 250 ms (vLLM, SGLang, llama.cpp and Flare expose one). Without a counter: prompt tokens over the slowest first token, marked as an estimate.</li>
-      <li><b>tok/J.</b> Tokens written per joule of GPU energy. Power comes from nvidia-smi on the GPU host, every 250 ms, integrated over the scene. Shown only for scenes of 5 seconds or more, because nvidia-smi averages power over about a second.</li>
+      <li><b>tok/J.</b> Tokens written per joule of GPU energy. Power is sampled on the GPU host every 250 ms and integrated over the scene: nvidia-smi on NVIDIA cards, the kernel's hwmon power readings on AMD cards, and the hwmon energy counter on Intel Arc cards, with no vendor tool needed for either. Shown only for scenes of 5 seconds or more, because the drivers average power over about a second.</li>
     </ul>
   </section>
 

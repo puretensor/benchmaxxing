@@ -128,7 +128,12 @@ def clean(s, n=200):
 
 
 def gpu_short(name):
-    return re.sub(r"^NVIDIA\s+|^AMD\s+", "", name or "").strip()
+    # "NVIDIA RTX PRO 6000 ..." -> "RTX PRO 6000 ...", "AMD Radeon AI PRO R9700" -> "Radeon AI PRO R9700",
+    # "Intel(R) Arc(TM) B580 Graphics" -> "Arc B580 Graphics"
+    name = re.sub(r"\((R|TM)\)", "", name or "")
+    name = re.sub(r"\s+", " ", name).strip()
+    short = re.sub(r"^(NVIDIA|AMD|Intel) ", "", name)
+    return name if short.startswith("GPU ") else short  # keep the vendor on a bare "AMD GPU 0x1586"
 
 
 # ---------- metrics and checks ----------
@@ -395,7 +400,7 @@ async def submit(req: Request):
             "system": {"gpus": [{"name": clean(g.get("name"), 80), "vram_gb": g.get("vram_gb"),
                                  "power_limit_w": g.get("power_limit_w")} for g in gpus[:16]],
                        "cpu": clean(sysd.get("cpu"), 120), "ram_gb": sysd.get("ram_gb"), "os": clean(sysd.get("os"), 80),
-                       "driver": clean(sysd.get("driver"), 40)},
+                       "driver": clean(sysd.get("driver"), 60), "power_source": clean(sysd.get("power_source"), 60)},
             "tool": b.get("tool"), "gpu_local": bool(b.get("gpu_local")), "submitted_by": u["handle"],
             "scenes": [s["scene"] for s in b["scenes"]]}
     (DATA / "bundles" / (rid + ".bmx.gz")).write_bytes(raw if raw[:2] == b"\x1f\x8b" else gzip.compress(raw))

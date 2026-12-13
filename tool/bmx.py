@@ -16,6 +16,7 @@ unique line, so nothing comes from a prefix cache. Temperature 0, thinking off, 
 Licence: MIT.
 """
 import argparse
+import glob
 import gzip
 import hashlib
 import json
@@ -29,7 +30,7 @@ import sys
 import time
 import urllib.request
 
-VERSION = "1.0.2"
+VERSION = "1.1.0"
 API = os.environ.get("BMX_API", "https://benchmaxxing.io")
 SUITE = "bmx-suite-1"
 CORPUS_SHA256 = None  # filled from the server's suite description; checked after download
@@ -102,24 +103,160 @@ def sh(cmd):
         return ""
 
 
+# AMD and Intel GPUs, read from the kernel (sysfs) so no vendor tool is required. Tests point BMX_SYSFS_DRM at a fake tree.
+SYSFS_DRM = os.environ.get("BMX_SYSFS_DRM", "/sys/class/drm")
+GPU_VENDORS = {"0x1002": "AMD", "0x8086": "Intel"}
+
+
+def _read(path):
+    try:
+        with open(path) as f:
+            return f.read().strip()
+    except OSError:
+        return None
+
+
+def _num(path):
+    try:
+        return float(_read(path))
+    except (TypeError, ValueError):
+        return None
+
+
+def _walk(o):
+    """Every dict inside a parsed JSON document (vendor tools nest theirs differently from version to version)."""
+    if isinstance(o, dict):
+        yield o
+        for v in o.values():
+            yield from _walk(v)
+    elif isinstance(o, list):
+        for v in o:
+            yield from _walk(v)
+
+
+def _tool_names():
+    """PCI address -> marketing name (and VRAM bytes where the tool gives it), from whichever vendor tool is
+    installed: amd-smi, rocm-smi or xpu-smi. Their JSON layouts differ by version, so each GPU entry is found as the
+    outermost object holding exactly one PCI address, and its name is taken from anywhere inside that entry."""
+    bdf_keys = ("bdf", "pci bus", "pci_bdf_address", "pci_bdf")
+    name_keys = ("market_name", "card series", "device_name", "product_name")
+
+    def vals(d, keys):
+        return [str(v) for x in _walk(d) for k, v in x.items()
+                if str(k).lower() in keys and v not in (None, "") and str(v).upper() not in ("N/A", "NA")]
+    found = {}
+    for cmd in (["amd-smi", "static", "--asic", "--bus", "--json"],
+                ["rocm-smi", "--showproductname", "--showbus", "--json"],
+                ["xpu-smi", "discovery", "-j"]):
+        if not shutil.which(cmd[0]):
+            continue
+        try:
+            doc = json.loads(sh(cmd) or "null")
+        except ValueError:
+            continue
+        for d in _walk(doc):
+            bdfs = {b.lower() for b in vals(d, bdf_keys)}
+            names = vals(d, name_keys)
+            if len(bdfs) != 1 or not names:
+                continue
+            bdf = bdfs.pop()
+            key = bdf if bdf.count(":") == 2 else "0000:" + bdf
+            if key not in found:
+                vram = vals(d, ("memory_physical_size_byte",))
+                found[key] = {"name": names[0], "vram": vram[0] if vram else None}
+    return found
+
+
+def _lspci_name(pci, vendor):
+    """'Navi 48 [Radeon AI PRO R9700]' -> 'AMD Radeon AI PRO R9700'; 'Battlemage G21 [Arc B580]' -> 'Intel Arc B580'."""
+    if not shutil.which("lspci"):
+        return None
+    f = re.findall(r'"([^"]*)"', sh(["lspci", "-mm", "-s", pci]))  # slot "class" "vendor" "device" ...: slot unquoted
+    if len(f) < 3:
+        return None
+    br = re.findall(r"\[([^\]]+)\]", f[2])
+    name = br[-1] if br else f[2]
+    return name if name.lower().startswith(vendor.lower()) else vendor + " " + name
+
+
+def sysfs_gpus():
+    """AMD and Intel GPUs on this machine: [{name, vram_gb, power_limit_w, driver, hwmon, busy}], in card order.
+    Leaves out server management chips (other vendors), Intel integrated graphics (no hwmon, discrete Arc cards have
+    one) and a CPU's own AMD graphics when a discrete card is present."""
+    cards = [c for c in glob.glob(os.path.join(SYSFS_DRM, "card*")) if re.fullmatch(r"card\d+", os.path.basename(c))]
+    out = []
+    for card in sorted(cards, key=lambda c: int(os.path.basename(c)[4:])):
+        dev = os.path.join(card, "device")
+        vendor = GPU_VENDORS.get(_read(dev + "/vendor") or "")
+        if not vendor or not (_read(dev + "/class") or "").startswith("0x03"):
+            continue
+        hw = sorted(glob.glob(dev + "/hwmon/hwmon*"))
+        hw = hw[0] if hw else None
+        if vendor == "Intel" and not hw:
+            continue
+        lim = None
+        for f in ("power1_cap", "power1_max", "power1_rated_max"):
+            v = _num("%s/%s" % (hw, f)) if hw else None
+            if v:
+                lim = round(v / 1e6); break
+        drv = os.path.basename(os.path.realpath(dev + "/driver")) if os.path.exists(dev + "/driver") else None
+        out.append({"vendor": vendor, "pci": os.path.basename(os.path.realpath(dev)).lower(), "devid": _read(dev + "/device"),
+                    "name": _read(dev + "/product_name") or None, "vram": _num(dev + "/mem_info_vram_total"),
+                    "power_limit_w": lim, "driver": drv, "hwmon": hw,
+                    "busy": dev + "/gpu_busy_percent" if os.path.exists(dev + "/gpu_busy_percent") else None})
+    if any(g["vendor"] == "AMD" and (g["vram"] or 0) >= 4 * 2 ** 30 for g in out):
+        out = [g for g in out if g["vendor"] != "AMD" or (g["vram"] or 0) >= 2 * 2 ** 30]
+    tools = _tool_names() if out else {}
+    for g in out:
+        t = tools.get(g["pci"]) or {}
+        g["name"] = g["name"] or t.get("name") or _lspci_name(g["pci"], g["vendor"]) or (
+            "%s GPU %s" % (g["vendor"], g["devid"] or g["pci"]))
+        if not g["vram"] and t.get("vram"):
+            try:
+                g["vram"] = float(t["vram"])
+            except (TypeError, ValueError):
+                pass
+        g["vram_gb"] = round(g["vram"] / 2 ** 30) if g["vram"] else None
+    return out
+
+
+def sysfs_power(g, last):
+    """Watts now for one sysfs GPU: hwmon power (amdgpu), or the rate of the energy counter (Intel Arc). The first
+    energy reading only primes the counter and returns None."""
+    hw = g["hwmon"]
+    if not hw:
+        return None
+    for f in ("power1_input", "power1_average"):
+        v = _num(hw + "/" + f)
+        if v is not None:
+            return v / 1e6
+    e = _num(hw + "/energy1_input")
+    if e is None:
+        return None
+    now, prev = time.monotonic(), last.get(hw)
+    last[hw] = (now, e)
+    if not prev or now <= prev[0] or e < prev[1]:
+        return None
+    return (e - prev[1]) / 1e6 / (now - prev[0])
+
+
 def detect_system():
     s = {"os": platform.platform(), "python": platform.python_version()}
     try:
-        for line in open("/etc/os-release"):
+        for line in (_read("/etc/os-release") or "").splitlines():
             if line.startswith("PRETTY_NAME="):
                 s["os"] = line.split("=", 1)[1].strip().strip('"')
     except OSError:
         pass
     cpu = ""
-    try:
-        for line in open("/proc/cpuinfo"):
-            if line.startswith("model name"):
-                cpu = line.split(":", 1)[1].strip(); break
-    except OSError:
+    for line in (_read("/proc/cpuinfo") or "").splitlines():
+        if line.startswith("model name"):
+            cpu = line.split(":", 1)[1].strip(); break
+    if not cpu:  # macOS, or a /proc without model names
         cpu = sh(["sysctl", "-n", "machdep.cpu.brand_string"]) or platform.processor()
     s["cpu"] = cpu
     try:
-        for line in open("/proc/meminfo"):
+        for line in (_read("/proc/meminfo") or "").splitlines():
             if line.startswith("MemTotal"):
                 s["ram_gb"] = round(int(line.split()[1]) / 1048576)
     except OSError:
@@ -131,6 +268,14 @@ def detect_system():
             s["gpus"] = [{"name": r[0], "vram_gb": round(float(r[1]) / 1024), "power_limit_w": float(r[2])}
                          for r in rows if len(r) >= 4]
             s["driver"] = rows[0][3]
+            s["power_source"] = "nvidia-smi"
+    if not s.get("gpus"):
+        sg = sysfs_gpus()
+        if sg:
+            s["gpus"] = [{"name": g["name"], "vram_gb": g["vram_gb"], "power_limit_w": g["power_limit_w"]} for g in sg]
+            s["driver"] = "%s (kernel %s)" % ("/".join(sorted({g["driver"] for g in sg if g["driver"]})) or "?", platform.release())
+            s["power_source"] = "/".join(sorted({"amdgpu hwmon" if g["vendor"] == "AMD" else "Intel hwmon"
+                                                 for g in sg if g["hwmon"]})) or None
     return s
 
 
@@ -177,6 +322,44 @@ def read_counters(text, engine):
 
 
 # ---------- the run ----------
+
+async def sample_gpus(stop, t0, out):
+    """Append [t, [watts per GPU], [busy % per GPU]] every 250 ms until stop is set: nvidia-smi when present, else
+    AMD and Intel cards through sysfs."""
+    import asyncio
+    if shutil.which("nvidia-smi"):
+        p = await asyncio.create_subprocess_exec("nvidia-smi", "--query-gpu=index,power.draw,utilization.gpu",
+                                                 "--format=csv,noheader,nounits", "-lms", "250",
+                                                 stdout=asyncio.subprocess.PIPE)
+        row = {}
+        while not stop.is_set():
+            try:
+                line = await asyncio.wait_for(p.stdout.readline(), 1.0)
+            except asyncio.TimeoutError:
+                continue
+            try:
+                idx, pw, ut = [x.strip() for x in line.decode().split(",")]
+                idx = int(idx)
+            except ValueError:
+                continue
+            if idx in row:  # a full sweep of every GPU
+                out.append([round(time.perf_counter() - t0, 3), [row[k][0] for k in sorted(row)],
+                            [row[k][1] for k in sorted(row)]]); row = {}
+            row[idx] = (float(pw) if pw.replace(".", "").isdigit() else 0.0, float(ut) if ut.isdigit() else 0.0)
+        p.terminate()
+        await p.wait()  # reap it inside this scene's loop, so nothing is left for asyncio to close later
+        return
+    sg = [g for g in sysfs_gpus() if g["hwmon"]]
+    if not sg:
+        return
+    last = {}
+    while not stop.is_set():
+        w = [sysfs_power(g, last) for g in sg]
+        if None not in w:
+            out.append([round(time.perf_counter() - t0, 3), [round(x, 1) for x in w],
+                        [_num(g["busy"]) or 0.0 if g["busy"] else 0.0 for g in sg]])
+        await asyncio.sleep(0.25)
+
 async def run_scene(base, model, scene, nonce, corpus, engine, gpu_local, think_kwarg, api_key_hdr):
     import asyncio
     import aiohttp
@@ -248,28 +431,8 @@ async def run_scene(base, model, scene, nonce, corpus, engine, gpu_local, think_
             await asyncio.sleep(0.25)
 
     async def gpus():
-        if not gpu_local or not shutil.which("nvidia-smi"):
-            return
-        p = await asyncio.create_subprocess_exec("nvidia-smi", "--query-gpu=index,power.draw,utilization.gpu",
-                                                 "--format=csv,noheader,nounits", "-lms", "250",
-                                                 stdout=asyncio.subprocess.PIPE)
-        row, n = {}, None
-        while not stop.is_set():
-            try:
-                line = await asyncio.wait_for(p.stdout.readline(), 1.0)
-            except asyncio.TimeoutError:
-                continue
-            try:
-                idx, pw, ut = [x.strip() for x in line.decode().split(",")]
-                idx = int(idx)
-            except ValueError:
-                continue
-            if idx in row:  # a full sweep of every GPU
-                gpu_tel.append([round(time.perf_counter() - t0, 3), [row[k][0] for k in sorted(row)],
-                                [row[k][1] for k in sorted(row)]]); row = {}
-            row[idx] = (float(pw) if pw.replace(".", "").isdigit() else 0.0, float(ut) if ut.isdigit() else 0.0)
-        p.terminate()
-        await p.wait()  # reap it inside this scene's loop, so nothing is left for asyncio to close later
+        if gpu_local:
+            await sample_gpus(stop, t0, gpu_tel)
 
     async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=3600),
                                      connector=aiohttp.TCPConnector(limit=0)) as s:
@@ -393,7 +556,7 @@ def main():
     r.add_argument("--gpu-name"); r.add_argument("--gpu-count", type=int); r.add_argument("--vram-gb", type=int)
     r.add_argument("--cpu")
     r.add_argument("--gpu-local", type=lambda s: s.lower() in ("1", "true", "yes"), default=None,
-                   help="sample local nvidia-smi power (default: when --base is localhost)")
+                   help="sample local GPU power: nvidia-smi, or AMD/Intel through sysfs (default: when --base is localhost)")
     r.add_argument("--scenes", default=DEFAULT_SCENES)
     r.add_argument("--think-kwarg", default="enable_thinking",
                    help="chat_template_kwargs key that turns thinking off ('' to send none)")
