@@ -12,6 +12,12 @@
 .pubres .score{display:flex;align-items:center;justify-content:flex-end;gap:12px;font-weight:600}
 .pubres .bar{flex:0 0 clamp(70px,14cqi,150px);height:7px;border-radius:4px;background:var(--line);overflow:hidden}
 .pubres .bar i{display:block;height:100%;background:var(--tok);border-radius:4px}
+.pubres .ceiling{margin:0 0 14px;padding:12px 16px;border:1px dashed var(--line);border-left:3px solid var(--tok);border-radius:8px;background:var(--tint);font-size:.9rem;max-width:none}
+.pubres tr.sat{background:var(--tint)}
+.pubres tr.sat .bar i{background:repeating-linear-gradient(135deg,var(--tok) 0 4px,transparent 4px 7px)}
+.pubres tr.sat td.rank{color:var(--tok);font-weight:700}
+.pubres .max{font:600 .66rem/1.4 var(--mono);color:var(--tok);border:1px solid currentColor;border-radius:4px;padding:1px 5px;text-transform:uppercase;letter-spacing:.06em}
+.pubres tbody tr.sat:has(+ tr:not(.sat)) :is(td,th){border-bottom:2px solid var(--tok)}
 .pubres td.zero{color:var(--faint)}
 .pubres .tag{font:500 .7rem/1.4 var(--mono);color:var(--dim);border:1px solid var(--line);border-radius:5px;padding:2px 6px;margin-left:8px;text-transform:uppercase;letter-spacing:.05em}
 .pubres .links{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:18px;font-size:.9rem}
@@ -29,12 +35,13 @@
     <div class="kicker">Common suite</div>
     <h2>Workday 3 <span class="tag">52 tasks</span></h2>
     <p class="sub">52 fresh synthetic tasks across four kinds of work: a working program, a decision backed by the right records, a reconciled mailbox and a feasible placement plan. One submission per system, high reasoning, no external tools. A task counts only when the whole delivery is correct.</p>
+    <p class="ceiling"><b>Saturated at the top.</b> 4 systems solved all 52 tasks, so this suite cannot tell them apart. They are listed in no particular order, and a harder suite is needed to rank them.</p>
     <div class="tbl-wrap" tabindex="0" role="region" aria-label="Workday 3 results">
       <table><thead><tr><th class="rank">#</th><th class="l">System</th><th>Code /14</th><th>Evidence /16</th><th>Mail /10</th><th>Plans /12</th><th>All /52</th></tr></thead><tbody>
-      <tr><td class="rank">1</td><th class="l" scope="row">GPT-6.3 Astra</th><td>14</td><td>16</td><td>10</td><td>12</td><td><span class="score"><span class="bar" aria-hidden="true"><i style="width:100.0%"></i></span>52</span></td></tr>
-      <tr><td class="rank">1</td><th class="l" scope="row">Gemini 4 Neon High</th><td>14</td><td>16</td><td>10</td><td>12</td><td><span class="score"><span class="bar" aria-hidden="true"><i style="width:100.0%"></i></span>52</span></td></tr>
-      <tr><td class="rank">1</td><th class="l" scope="row">Claude Fable 5.2</th><td>14</td><td>16</td><td>10</td><td>12</td><td><span class="score"><span class="bar" aria-hidden="true"><i style="width:100.0%"></i></span>52</span></td></tr>
-      <tr><td class="rank">1</td><th class="l" scope="row">Gemini Helium High</th><td>14</td><td>16</td><td>10</td><td>12</td><td><span class="score"><span class="bar" aria-hidden="true"><i style="width:100.0%"></i></span>52</span></td></tr>
+      <tr class=sat><td class="rank">=</td><th class="l" scope="row">GPT-6.3 Astra</th><td>14</td><td>16</td><td>10</td><td>12</td><td><span class="score"><span class="bar" aria-hidden="true"><i style="width:100.0%"></i></span><span class=max>max</span>52</span></td></tr>
+      <tr class=sat><td class="rank">=</td><th class="l" scope="row">Gemini 4 Neon High</th><td>14</td><td>16</td><td>10</td><td>12</td><td><span class="score"><span class="bar" aria-hidden="true"><i style="width:100.0%"></i></span><span class=max>max</span>52</span></td></tr>
+      <tr class=sat><td class="rank">=</td><th class="l" scope="row">Claude Fable 5.2</th><td>14</td><td>16</td><td>10</td><td>12</td><td><span class="score"><span class="bar" aria-hidden="true"><i style="width:100.0%"></i></span><span class=max>max</span>52</span></td></tr>
+      <tr class=sat><td class="rank">=</td><th class="l" scope="row">Gemini Helium High</th><td>14</td><td>16</td><td>10</td><td>12</td><td><span class="score"><span class="bar" aria-hidden="true"><i style="width:100.0%"></i></span><span class=max>max</span>52</span></td></tr>
       <tr><td class="rank">5</td><th class="l" scope="row">Claude Opus 5.5</th><td>14</td><td>14</td><td>9</td><td>12</td><td><span class="score"><span class="bar" aria-hidden="true"><i style="width:94.2%"></i></span>49</span></td></tr>
       <tr><td class="rank">6</td><th class="l" scope="row">Claude Sonnet 5.5</th><td>12</td><td>14</td><td>9</td><td>12</td><td><span class="score"><span class="bar" aria-hidden="true"><i style="width:90.4%"></i></span>47</span></td></tr>
       <tr><td class="rank">6</td><th class="l" scope="row">Gemini 4 Hydrogen High</th><td>11</td><td>16</td><td>9</td><td>11</td><td><span class="score"><span class="bar" aria-hidden="true"><i style="width:90.4%"></i></span>47</span></td></tr>
@@ -61,7 +68,7 @@
     </div>
     <div class="notes muted"><p>Run on the three local checkpoints only, 19 December 2026.</p></div>
   </section>
-  <p class="muted" style="margin-top:40px">Updated 2026-12-19. Tied systems share a rank. "Local" means the model ran on our own GPUs.</p>
+  <p class="muted" style="margin-top:40px">Updated 2026-12-19. Tied systems share a rank; "=" marks systems at the maximum score, which the suite cannot order. "Local" means the model ran on our own GPUs.</p>
   <!-- results:end -->
 </main>
 <script src="/app.js?v=150"></script>
