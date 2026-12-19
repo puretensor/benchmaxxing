@@ -38,6 +38,14 @@ def difficulty(s):
     return "\n".join(out)
 
 
+def column_header(column):
+    name, count = column
+    if name == "Integrated Engineering":
+        return (f'<th scope="col" aria-label="{esc(name)} /{count}">'
+                f'<abbr title="{esc(name)}">Eng.</abbr> /{count}</th>')
+    return f"<th>{esc(name)} /{count}</th>"
+
+
 def study(s):
     rows = s["rows"]
     top = [r for r in rows if r["total"] == s["tasks"]]
@@ -50,7 +58,7 @@ def study(s):
               'cannot tell them apart. They are listed in no particular order, and a harder suite is needed to rank them.</p>'] if sat else []),
            f'    <div class="tbl-wrap" tabindex="0" role="region" aria-label="{esc(s["title"])} results">',
            '      <table><thead><tr><th class="rank">#</th><th class="l">System</th>'
-           + "".join(f"<th>{esc(c[0])} /{c[1]}</th>" for c in s["columns"])
+           + "".join(column_header(c) for c in s["columns"])
            + f'<th>All /{s["tasks"]}</th></tr></thead><tbody>']
     for r in rows:
         rank = next(i for i, x in enumerate(rows) if x["total"] == r["total"]) + 1
