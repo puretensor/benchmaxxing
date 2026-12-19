@@ -24,31 +24,46 @@
   <div class="kicker">Results</div>
   <h1 style="font-size:clamp(34px,4.6vw,58px)">Our published<br>benchmark <em>results.</em></h1>
   <p class="lede">Scores from PureTensor's own task suites. These measure whether a model delivers correct work, not how fast it writes. For speed, see the <a href="/board">leaderboard</a>.</p>
-  <div id="studies"><p class="muted" style="margin-top:40px">Loading results.</p></div>
-</main>
-<script src="/app.js?v=150"></script>
-<script>
-(async () => {
-  const el = document.getElementById("studies"), esc = BMX.esc;
-  const d = await fetch("/results.json?v=1", {cache: "no-cache"}).then(r => r.ok ? r.json() : null).catch(() => null);
-  if (!d) { el.innerHTML = '<p class="muted" style="margin-top:40px">Results unavailable.</p>'; return; }
-  el.innerHTML = d.studies.map(s => `
-  <section style="margin-top:40px" id="${esc(s.id)}">
-    <div class="kicker">${esc(s.kicker)}</div>
-    <h2>${esc(s.title)} <span class="tag">${s.tasks} tasks</span></h2>
-    <p class="sub">${esc(s.summary)}</p>
-    <div class="tbl-wrap" tabindex="0" role="region" aria-label="${esc(s.title)} results">
-      <table><thead><tr><th class="rank">#</th><th class="l">System</th>${s.columns.map(c => `<th>${esc(c[0])} /${c[1]}</th>`).join("")}<th>All /${s.tasks}</th></tr></thead><tbody>
-      ${s.rows.map((r, i) => `<tr><td class="rank">${s.rows.findIndex(x => x.total === r.total) + 1}</td>
-        <th class="l" scope="row">${esc(r.system)}${r.run === "local" ? '<span class="tag">local</span>' : ""}</th>
-        ${r.scores.map(v => `<td${v ? "" : ' class="zero"'}>${v}</td>`).join("")}
-        <td><span class="score"><span class="bar" aria-hidden="true"><i style="width:${(100 * r.total / s.tasks).toFixed(1)}%"></i></span>${r.total}</span></td></tr>`).join("")}
+  <!-- results:begin -->
+  <section style="margin-top:40px" id="workday-3">
+    <div class="kicker">Common suite</div>
+    <h2>Workday 3 <span class="tag">52 tasks</span></h2>
+    <p class="sub">52 fresh synthetic tasks across four kinds of work: a working program, a decision backed by the right records, a reconciled mailbox and a feasible placement plan. One submission per system, high reasoning, no external tools. A task counts only when the whole delivery is correct.</p>
+    <div class="tbl-wrap" tabindex="0" role="region" aria-label="Workday 3 results">
+      <table><thead><tr><th class="rank">#</th><th class="l">System</th><th>Code /14</th><th>Evidence /16</th><th>Mail /10</th><th>Plans /12</th><th>All /52</th></tr></thead><tbody>
+      <tr><td class="rank">1</td><th class="l" scope="row">GPT-6.3 Astra</th><td>14</td><td>16</td><td>10</td><td>12</td><td><span class="score"><span class="bar" aria-hidden="true"><i style="width:100.0%"></i></span>52</span></td></tr>
+      <tr><td class="rank">1</td><th class="l" scope="row">Gemini 4 Neon High</th><td>14</td><td>16</td><td>10</td><td>12</td><td><span class="score"><span class="bar" aria-hidden="true"><i style="width:100.0%"></i></span>52</span></td></tr>
+      <tr><td class="rank">1</td><th class="l" scope="row">Claude Fable 5.2</th><td>14</td><td>16</td><td>10</td><td>12</td><td><span class="score"><span class="bar" aria-hidden="true"><i style="width:100.0%"></i></span>52</span></td></tr>
+      <tr><td class="rank">1</td><th class="l" scope="row">Gemini Helium High</th><td>14</td><td>16</td><td>10</td><td>12</td><td><span class="score"><span class="bar" aria-hidden="true"><i style="width:100.0%"></i></span>52</span></td></tr>
+      <tr><td class="rank">5</td><th class="l" scope="row">Claude Opus 5.5</th><td>14</td><td>14</td><td>9</td><td>12</td><td><span class="score"><span class="bar" aria-hidden="true"><i style="width:94.2%"></i></span>49</span></td></tr>
+      <tr><td class="rank">6</td><th class="l" scope="row">Claude Sonnet 5.5</th><td>12</td><td>14</td><td>9</td><td>12</td><td><span class="score"><span class="bar" aria-hidden="true"><i style="width:90.4%"></i></span>47</span></td></tr>
+      <tr><td class="rank">6</td><th class="l" scope="row">Gemini 4 Hydrogen High</th><td>11</td><td>16</td><td>9</td><td>11</td><td><span class="score"><span class="bar" aria-hidden="true"><i style="width:90.4%"></i></span>47</span></td></tr>
+      <tr><td class="rank">8</td><th class="l" scope="row">DeepSeek V4.1 Flash 1214<span class="tag">local</span></th><td>12</td><td>14</td><td>8</td><td>12</td><td><span class="score"><span class="bar" aria-hidden="true"><i style="width:88.5%"></i></span>46</span></td></tr>
+      <tr><td class="rank">9</td><th class="l" scope="row">Mistral 5 Flash Preview<span class="tag">local</span></th><td>5</td><td>14</td><td>8</td><td>12</td><td><span class="score"><span class="bar" aria-hidden="true"><i style="width:75.0%"></i></span>39</span></td></tr>
+      <tr><td class="rank">10</td><th class="l" scope="row">DeepSeek V4.1 Flash 1017<span class="tag">local</span></th><td>3</td><td>13</td><td>8</td><td>12</td><td><span class="score"><span class="bar" aria-hidden="true"><i style="width:69.2%"></i></span>36</span></td></tr>
+      <tr><td class="rank">11</td><th class="l" scope="row">Qwen4-35B-A3B MXFP8<span class="tag">local</span></th><td class=zero>0</td><td>6</td><td>6</td><td>8</td><td><span class="score"><span class="bar" aria-hidden="true"><i style="width:38.5%"></i></span>20</span></td></tr>
+      <tr><td class="rank">12</td><th class="l" scope="row">Hydra 1 Flash<span class="tag">local</span></th><td>1</td><td>4</td><td>7</td><td>3</td><td><span class="score"><span class="bar" aria-hidden="true"><i style="width:28.8%"></i></span>15</span></td></tr>
       </tbody></table>
     </div>
-    <div class="notes muted">${s.notes.map(n => `<p>${esc(n)}</p>`).join("")}</div>
-    ${s.links.length ? `<div class="links">${s.links.map(l => `<a href="${esc(l[1])}">${esc(l[0])}</a>`).join("")}</div>` : ""}
-  </section>`).join("") + `<p class="muted" style="margin-top:40px">Updated ${esc(d.updated)}. Tied systems share a rank. "Local" means the model ran on our own GPUs.</p>`;
-})();
-</script>
+    <div class="notes muted"><p>Published 18 December 2026 with ten systems. Gemini Helium High and Hydra 1 Flash were added on 19 December on the same frozen tasks.</p><p>Astra ran in Codex, the Claude models in Claude Code and the Gemini models in Antigravity. The other five ran by direct local inference on our own GPUs.</p></div>
+    <div class="links"><a href="https://puretensor.ai/papers/PT-R-2026-082_ten-models-and-the-limits-of-a-perfect-score_v1.0.pdf">Paper: Ten models and the limits of a perfect score (PDF)</a><a href="https://puretensor.ai/papers/PT-R-2026-082_ten-models-and-the-limits-of-a-perfect-score_measurements.json">Anonymised results for the first ten systems (JSON)</a></div>
+  </section>
+  <section style="margin-top:40px" id="hard-engineering">
+    <div class="kicker">Local models</div>
+    <h2>Hard engineering <span class="tag">36 tasks</span></h2>
+    <p class="sub">36 harder engineering tasks in two stages. Each program runs against 24 checks and a single failed check costs the whole task.</p>
+    <div class="tbl-wrap" tabindex="0" role="region" aria-label="Hard engineering results">
+      <table><thead><tr><th class="rank">#</th><th class="l">System</th><th>Confirm /24</th><th>Escalation /12</th><th>All /36</th></tr></thead><tbody>
+      <tr><td class="rank">1</td><th class="l" scope="row">DeepSeek V4.1 Flash 1214<span class="tag">local</span></th><td>23</td><td>10</td><td><span class="score"><span class="bar" aria-hidden="true"><i style="width:91.7%"></i></span>33</span></td></tr>
+      <tr><td class="rank">2</td><th class="l" scope="row">DeepSeek V4.1 Flash 1017<span class="tag">local</span></th><td>16</td><td>2</td><td><span class="score"><span class="bar" aria-hidden="true"><i style="width:50.0%"></i></span>18</span></td></tr>
+      <tr><td class="rank">3</td><th class="l" scope="row">Hydra 1 Flash<span class="tag">local</span></th><td>8</td><td>2</td><td><span class="score"><span class="bar" aria-hidden="true"><i style="width:27.8%"></i></span>10</span></td></tr>
+      </tbody></table>
+    </div>
+    <div class="notes muted"><p>Run on the three local checkpoints only, 19 December 2026.</p></div>
+  </section>
+  <p class="muted" style="margin-top:40px">Updated 2026-12-19. Tied systems share a rank. "Local" means the model ran on our own GPUs.</p>
+  <!-- results:end -->
+</main>
+<script src="/app.js?v=150"></script>
 </body>
 </html>
