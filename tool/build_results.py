@@ -7,6 +7,37 @@ BEGIN, END = "<!-- results:begin -->", "<!-- results:end -->"
 esc = lambda s: html.escape(str(s), quote=True)
 
 
+def difficulty(s):
+    c = s["calibration"]
+    systems, size = c["systems"], c["group_size"]
+    levels = c["levels"]
+    integrated = s["id"] == "workday-3"
+    tasks = s["columns"][0][1] if integrated else s["tasks"]
+    scores = [r["scores"][0] if integrated else r["total"] for r in s["rows"]]
+    if (len(levels) != 3 or systems != len(scores) or sum(v["tasks"] for v in levels) != tasks
+            or sum(v["passes"] for v in levels) != sum(scores)):
+        raise ValueError("Recalibrate difficulty against this panel before publishing")
+    out = ['<div class="calibration">',
+           f'<h3>{esc(c["category"])} <span class="tag">Provisional levels</span></h3>',
+           f'<p>{esc(c["description"])}</p>', '<div class="bands">']
+    previous = 1
+    for n, v in enumerate(levels, 1):
+        count, passed = v["tasks"], v["passes"]
+        total, reduced = systems * count, (systems - 1) * count
+        rate = passed / total
+        low, high = v["omit_min"] / reduced, v["omit_max"] / reduced
+        if count % size or not (0 <= low <= rate <= high <= 1 and rate <= previous):
+            raise ValueError("Invalid calibration")
+        previous = rate
+        out.append(f'<div class="band"><b>Level {n}</b><strong>{rate:.1%}</strong>'
+                   f'<span class="bar" aria-hidden="true"><i style="width:{rate:.2%}"></i></span>'
+                   f'<div>{passed}/{total} solved · {count} tasks</div>'
+                   f'<div class="muted">Omit one system · {low:.1%}–{high:.1%}</div></div>')
+    out += ['</div>', '<details><summary>How we estimate difficulty</summary>',
+            f'<p>{esc(c["method"])}</p></details></div>']
+    return "\n".join(out)
+
+
 def study(s):
     rows = s["rows"]
     top = [r for r in rows if r["total"] == s["tasks"]]
@@ -30,6 +61,7 @@ def study(s):
                    f'<td><span class="score"><span class="bar" aria-hidden="true"><i style="width:{100 * r["total"] / s["tasks"]:.1f}%"></i></span>{"<span class=max>max</span>" if mx else ""}{r["total"]}</span></td></tr>')
     out += ["      </tbody></table>", "    </div>",
             '    <div class="notes muted">' + "".join(f"<p>{esc(n)}</p>" for n in s["notes"]) + "</div>"]
+    out.append(difficulty(s))
     if s["links"]:
         out.append('    <div class="links">' + "".join(f'<a href="{esc(u)}">{esc(t)}</a>' for t, u in s["links"]) + "</div>")
     return "\n".join(out + ["  </section>"])

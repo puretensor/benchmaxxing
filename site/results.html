@@ -23,6 +23,17 @@
 .pubres .links{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:18px;font-size:.9rem}
 .pubres .notes{margin-top:16px;max-width:80ch}
 .pubres .notes p{margin:6px 0}
+
+.pubres .calibration{margin-top:26px;padding:20px;border:1px solid var(--line);border-radius:14px}
+.pubres .calibration h3{margin-top:0}
+.pubres .calibration .tag{display:inline-block;vertical-align:middle;white-space:nowrap}
+.pubres .calibration p{font-size:.93rem;margin:10px 0;max-width:82ch}
+.pubres .bands{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0}
+.pubres .band{background:var(--tint);border-radius:10px;padding:14px;font-size:.83rem;font-variant-numeric:tabular-nums;line-height:1.65}
+.pubres .band strong{float:right;font-size:1rem;line-height:1.35}
+.pubres .band .bar{display:block;margin:10px 0 12px}
+.pubres .calibration summary{cursor:pointer;font-weight:600;font-size:.9rem}
+@media(max-width:840px){.pubres .bands{grid-template-columns:1fr}.pubres .calibration{padding:15px}.pubres .calibration .tag{display:table;margin:10px 0}}
 </style>
 </head>
 <body>
@@ -37,7 +48,7 @@
     <p class="sub">52 fresh synthetic tasks across four kinds of work: a working program, a decision backed by the right records, a reconciled mailbox and a feasible placement plan. One submission per system, high reasoning, no external tools. A task counts only when the whole delivery is correct.</p>
     <p class="ceiling"><b>Saturated at the top.</b> 4 systems solved all 52 tasks, so this suite cannot tell them apart. They are listed in no particular order, and a harder suite is needed to rank them.</p>
     <div class="tbl-wrap" tabindex="0" role="region" aria-label="Workday 3 results">
-      <table><thead><tr><th class="rank">#</th><th class="l">System</th><th>Code /14</th><th>Evidence /16</th><th>Mail /10</th><th>Plans /12</th><th>All /52</th></tr></thead><tbody>
+      <table><thead><tr><th class="rank">#</th><th class="l">System</th><th>Integrated Engineering /14</th><th>Evidence /16</th><th>Mail /10</th><th>Plans /12</th><th>All /52</th></tr></thead><tbody>
       <tr class=sat><td class="rank">=</td><th class="l" scope="row">GPT-6.3 Astra</th><td>14</td><td>16</td><td>10</td><td>12</td><td><span class="score"><span class="bar" aria-hidden="true"><i style="width:100.0%"></i></span><span class=max>max</span>52</span></td></tr>
       <tr class=sat><td class="rank">=</td><th class="l" scope="row">Gemini 4 Neon High</th><td>14</td><td>16</td><td>10</td><td>12</td><td><span class="score"><span class="bar" aria-hidden="true"><i style="width:100.0%"></i></span><span class=max>max</span>52</span></td></tr>
       <tr class=sat><td class="rank">=</td><th class="l" scope="row">Claude Fable 5.2</th><td>14</td><td>16</td><td>10</td><td>12</td><td><span class="score"><span class="bar" aria-hidden="true"><i style="width:100.0%"></i></span><span class=max>max</span>52</span></td></tr>
@@ -53,20 +64,40 @@
       </tbody></table>
     </div>
     <div class="notes muted"><p>Published 18 December 2026 with ten systems. Gemini Helium High and Hydra 1 Flash were added on 19 December on the same frozen tasks.</p><p>Astra ran in Codex, the Claude models in Claude Code and the Gemini models in Antigravity. The other five ran by direct local inference on our own GPUs.</p></div>
+<div class="calibration">
+<h3>Integrated Engineering <span class="tag">Provisional levels</span></h3>
+<p>Integrated Engineering includes 14 programming tasks involving ledger reconstruction, export replay and scheduling, grouped as seven pairs across 12 published systems. Levels apply only within this category.</p>
+<div class="bands">
+<div class="band"><b>Level 1</b><strong>79.2%</strong><span class="bar" aria-hidden="true"><i style="width:79.17%"></i></span><div>38/48 solved · 4 tasks</div><div class="muted">Omit one system · 77.3%–86.4%</div></div>
+<div class="band"><b>Level 2</b><strong>68.1%</strong><span class="bar" aria-hidden="true"><i style="width:68.06%"></i></span><div>49/72 solved · 6 tasks</div><div class="muted">Omit one system · 65.2%–74.2%</div></div>
+<div class="band"><b>Level 3</b><strong>56.2%</strong><span class="bar" aria-hidden="true"><i style="width:56.25%"></i></span><div>27/48 solved · 4 tasks</div><div class="muted">Omit one system · 52.3%–61.4%</div></div>
+</div>
+<details><summary>How we estimate difficulty</summary>
+<p>We rank groups by the share of whole tasks solved across the systems above. The two groups with the highest solve rates form Level 1, the two with the lowest form Level 3 and the rest form Level 2. Each system gets one original attempt per task. We pool attempts within each level and exclude diagnostic reruns. The range shows what happens when we omit each system in turn and keep the groups fixed. Related variants share requirements, so the counts overstate the number of independent observations. These ranges measure sensitivity to the panel and are not confidence intervals.</p></details></div>
     <div class="links"><a href="https://puretensor.ai/papers/PT-R-2026-082_ten-models-and-the-limits-of-a-perfect-score_v1.0.pdf">Paper: Ten models and the limits of a perfect score (PDF)</a><a href="https://puretensor.ai/papers/PT-R-2026-082_ten-models-and-the-limits-of-a-perfect-score_measurements.json">Anonymised results for the first ten systems (JSON)</a></div>
   </section>
   <section style="margin-top:40px" id="hard-engineering">
-    <div class="kicker">Local models</div>
-    <h2>Hard engineering <span class="tag">36 tasks</span></h2>
-    <p class="sub">36 harder engineering tasks in two stages. Each program runs against 24 checks and a single failed check costs the whole task.</p>
-    <div class="tbl-wrap" tabindex="0" role="region" aria-label="Hard engineering results">
+    <div class="kicker">Workday v4 · Local models</div>
+    <h2>Scheduling &amp; Optimisation <span class="tag">36 tasks</span></h2>
+    <p class="sub">Each program plans builds or restores under changing capacity. It must pass all 24 checks to solve the task. Confirm and Escalation name the original collection stages.</p>
+    <div class="tbl-wrap" tabindex="0" role="region" aria-label="Scheduling &amp; Optimisation results">
       <table><thead><tr><th class="rank">#</th><th class="l">System</th><th>Confirm /24</th><th>Escalation /12</th><th>All /36</th></tr></thead><tbody>
       <tr><td class="rank">1</td><th class="l" scope="row">DeepSeek V4.1 Flash 1214<span class="tag">local</span></th><td>23</td><td>10</td><td><span class="score"><span class="bar" aria-hidden="true"><i style="width:91.7%"></i></span>33</span></td></tr>
       <tr><td class="rank">2</td><th class="l" scope="row">DeepSeek V4.1 Flash 1017<span class="tag">local</span></th><td>16</td><td>2</td><td><span class="score"><span class="bar" aria-hidden="true"><i style="width:50.0%"></i></span>18</span></td></tr>
       <tr><td class="rank">3</td><th class="l" scope="row">Hydra 1 Flash<span class="tag">local</span></th><td>8</td><td>2</td><td><span class="score"><span class="bar" aria-hidden="true"><i style="width:27.8%"></i></span>10</span></td></tr>
       </tbody></table>
     </div>
-    <div class="notes muted"><p>Run on the three local checkpoints only, 19 December 2026.</p></div>
+    <div class="notes muted"><p>The published panel covers three local checkpoints tested on 19 December 2026.</p></div>
+<div class="calibration">
+<h3>Scheduling &amp; Optimisation <span class="tag">Provisional levels</span></h3>
+<p>Scheduling &amp; Optimisation includes 36 build or restore planning tasks in six groups of six related variants across three published local checkpoints, including two DeepSeek versions. DeepSeek pilot results informed task selection. Levels apply only within this category.</p>
+<div class="bands">
+<div class="band"><b>Level 1</b><strong>77.8%</strong><span class="bar" aria-hidden="true"><i style="width:77.78%"></i></span><div>28/36 solved · 12 tasks</div><div class="muted">Omit one system · 66.7%–91.7%</div></div>
+<div class="band"><b>Level 2</b><strong>52.8%</strong><span class="bar" aria-hidden="true"><i style="width:52.78%"></i></span><div>19/36 solved · 12 tasks</div><div class="muted">Omit one system · 33.3%–70.8%</div></div>
+<div class="band"><b>Level 3</b><strong>38.9%</strong><span class="bar" aria-hidden="true"><i style="width:38.89%"></i></span><div>14/36 solved · 12 tasks</div><div class="muted">Omit one system · 16.7%–50.0%</div></div>
+</div>
+<details><summary>How we estimate difficulty</summary>
+<p>We rank groups by the share of whole tasks solved across the systems above. The two groups with the highest solve rates form Level 1, the two with the lowest form Level 3 and the rest form Level 2. Each system gets one original attempt per task. We pool attempts within each level and exclude diagnostic reruns. The range shows what happens when we omit each system in turn and keep the groups fixed. Related variants share requirements, so the counts overstate the number of independent observations. These ranges measure sensitivity to the panel and are not confidence intervals.</p></details></div>
   </section>
   <p class="muted" style="margin-top:40px">Updated 2026-12-19. Tied systems share a rank; "=" marks systems at the maximum score, which the suite cannot order. "Local" means the model ran on our own GPUs.</p>
   <!-- results:end -->

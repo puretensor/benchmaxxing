@@ -9,7 +9,7 @@
    "summary": "52 fresh synthetic tasks across four kinds of work: a working program, a decision backed by the right records, a reconciled mailbox and a feasible placement plan. One submission per system, high reasoning, no external tools. A task counts only when the whole delivery is correct.",
    "columns": [
     [
-     "Code",
+     "Integrated Engineering",
      14
     ],
     [
@@ -184,14 +184,41 @@
    "notes": [
     "Published 18 December 2026 with ten systems. Gemini Helium High and Hydra 1 Flash were added on 19 December on the same frozen tasks.",
     "Astra ran in Codex, the Claude models in Claude Code and the Gemini models in Antigravity. The other five ran by direct local inference on our own GPUs."
-   ]
+   ],
+   "calibration": {
+    "category": "Integrated Engineering",
+    "systems": 12,
+    "group_size": 2,
+    "levels": [
+     {
+      "tasks": 4,
+      "passes": 38,
+      "omit_min": 34,
+      "omit_max": 38
+     },
+     {
+      "tasks": 6,
+      "passes": 49,
+      "omit_min": 43,
+      "omit_max": 49
+     },
+     {
+      "tasks": 4,
+      "passes": 27,
+      "omit_min": 23,
+      "omit_max": 27
+     }
+    ],
+    "description": "Integrated Engineering includes 14 programming tasks involving ledger reconstruction, export replay and scheduling, grouped as seven pairs across 12 published systems. Levels apply only within this category.",
+    "method": "We rank groups by the share of whole tasks solved across the systems above. The two groups with the highest solve rates form Level 1, the two with the lowest form Level 3 and the rest form Level 2. Each system gets one original attempt per task. We pool attempts within each level and exclude diagnostic reruns. The range shows what happens when we omit each system in turn and keep the groups fixed. Related variants share requirements, so the counts overstate the number of independent observations. These ranges measure sensitivity to the panel and are not confidence intervals."
+   }
   },
   {
    "id": "hard-engineering",
-   "title": "Hard engineering",
-   "kicker": "Local models",
+   "title": "Scheduling & Optimisation",
+   "kicker": "Workday v4 · Local models",
    "tasks": 36,
-   "summary": "36 harder engineering tasks in two stages. Each program runs against 24 checks and a single failed check costs the whole task.",
+   "summary": "Each program plans builds or restores under changing capacity. It must pass all 24 checks to solve the task. Confirm and Escalation name the original collection stages.",
    "columns": [
     [
      "Confirm",
@@ -236,8 +263,35 @@
    ],
    "links": [],
    "notes": [
-    "Run on the three local checkpoints only, 19 December 2026."
-   ]
+    "The published panel covers three local checkpoints tested on 19 December 2026."
+   ],
+   "calibration": {
+    "category": "Scheduling & Optimisation",
+    "systems": 3,
+    "group_size": 6,
+    "levels": [
+     {
+      "tasks": 12,
+      "passes": 28,
+      "omit_min": 16,
+      "omit_max": 22
+     },
+     {
+      "tasks": 12,
+      "passes": 19,
+      "omit_min": 8,
+      "omit_max": 17
+     },
+     {
+      "tasks": 12,
+      "passes": 14,
+      "omit_min": 4,
+      "omit_max": 12
+     }
+    ],
+    "description": "Scheduling & Optimisation includes 36 build or restore planning tasks in six groups of six related variants across three published local checkpoints, including two DeepSeek versions. DeepSeek pilot results informed task selection. Levels apply only within this category.",
+    "method": "We rank groups by the share of whole tasks solved across the systems above. The two groups with the highest solve rates form Level 1, the two with the lowest form Level 3 and the rest form Level 2. Each system gets one original attempt per task. We pool attempts within each level and exclude diagnostic reruns. The range shows what happens when we omit each system in turn and keep the groups fixed. Related variants share requirements, so the counts overstate the number of independent observations. These ranges measure sensitivity to the panel and are not confidence intervals."
+   }
   }
  ]
 }
