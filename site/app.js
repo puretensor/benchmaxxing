@@ -55,7 +55,7 @@ function siteChrome() {
   hd.innerHTML = `<div class="wrap">${brand}
     <nav aria-label="Main">
       <button type="button" id="navToggle" aria-label="Navigation" popovertarget="navLinks" aria-controls="navLinks">${BMX.icon("menu")}</button>
-      <div id="navLinks">${link("/", "Overview")}${link("/board", "Leaderboard")}${link("/method", "Methodology")}
+      <div id="navLinks">${link("/", "Overview")}${link("/board", "Leaderboard")}${link("/results", "Results")}${link("/method", "Methodology")}
         <a class="github" href="${github}"><img src="/assets/github.svg" width="19" height="19" alt="">GitHub ${BMX.icon("external")}</a>
       </div>
     </nav>
@@ -82,7 +82,7 @@ function siteChrome() {
   };
   const ft = document.createElement("footer");
   ft.innerHTML = `<div class="wrap"><div>${brand}<span>By <a href="https://puretensor.ai">PureTensor</a></span></div>
-    <div>${link("/board","Leaderboard")}${link("/method","Methodology")}${link("/submit","Submit a run")}
+    <div>${link("/board","Leaderboard")}${link("/results","Results")}${link("/method","Methodology")}${link("/submit","Submit a run")}
     ${link("/bmx.py","bmx.py")}${link(github,"GitHub")}${link(github+"/issues","Issues")}</div></div>`;
   document.body.append(ft);
 }

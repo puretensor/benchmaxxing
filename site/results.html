@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Results · Benchmaxxing</title>
+<meta name="description" content="PureTensor's published model benchmark results: task-level scores on our own work suites.">
+<link rel="icon" href="/favicon.svg?v=130" type="image/svg+xml">
+<script src="/theme.js?v=140"></script>
+<link rel="stylesheet" href="/style.css?v=140">
+<style>
+.pubres .score{display:flex;align-items:center;justify-content:flex-end;gap:12px;font-weight:600}
+.pubres .bar{flex:0 0 clamp(70px,14cqi,150px);height:7px;border-radius:4px;background:var(--line);overflow:hidden}
+.pubres .bar i{display:block;height:100%;background:var(--tok);border-radius:4px}
+.pubres td.zero{color:var(--faint)}
+.pubres .tag{font:500 .7rem/1.4 var(--mono);color:var(--dim);border:1px solid var(--line);border-radius:5px;padding:2px 6px;margin-left:8px;text-transform:uppercase;letter-spacing:.05em}
+.pubres .links{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:18px;font-size:.9rem}
+.pubres .notes{margin-top:16px;max-width:80ch}
+.pubres .notes p{margin:6px 0}
+</style>
+</head>
+<body>
+<main class="wrap page guide pubres">
+  <div class="kicker">Results</div>
+  <h1 style="font-size:clamp(34px,4.6vw,58px)">Our published<br>benchmark <em>results.</em></h1>
+  <p class="lede">Scores from PureTensor's own task suites. These measure whether a model delivers correct work, not how fast it writes. For speed, see the <a href="/board">leaderboard</a>.</p>
+  <div id="studies"><p class="muted" style="margin-top:40px">Loading results.</p></div>
+</main>
+<script src="/app.js?v=150"></script>
+<script>
+(async () => {
+  const el = document.getElementById("studies"), esc = BMX.esc;
+  const d = await fetch("/results.json?v=1", {cache: "no-cache"}).then(r => r.ok ? r.json() : null).catch(() => null);
+  if (!d) { el.innerHTML = '<p class="muted" style="margin-top:40px">Results unavailable.</p>'; return; }
+  el.innerHTML = d.studies.map(s => `
+  <section style="margin-top:40px" id="${esc(s.id)}">
+    <div class="kicker">${esc(s.kicker)}</div>
+    <h2>${esc(s.title)} <span class="tag">${s.tasks} tasks</span></h2>
+    <p class="sub">${esc(s.summary)}</p>
+    <div class="tbl-wrap" tabindex="0" role="region" aria-label="${esc(s.title)} results">
+      <table><thead><tr><th class="rank">#</th><th class="l">System</th>${s.columns.map(c => `<th>${esc(c[0])} /${c[1]}</th>`).join("")}<th>All /${s.tasks}</th></tr></thead><tbody>
+      ${s.rows.map((r, i) => `<tr><td class="rank">${s.rows.findIndex(x => x.total === r.total) + 1}</td>
+        <th class="l" scope="row">${esc(r.system)}${r.run === "local" ? '<span class="tag">local</span>' : ""}</th>
+        ${r.scores.map(v => `<td${v ? "" : ' class="zero"'}>${v}</td>`).join("")}
+        <td><span class="score"><span class="bar" aria-hidden="true"><i style="width:${(100 * r.total / s.tasks).toFixed(1)}%"></i></span>${r.total}</span></td></tr>`).join("")}
+      </tbody></table>
+    </div>
+    <div class="notes muted">${s.notes.map(n => `<p>${esc(n)}</p>`).join("")}</div>
+    ${s.links.length ? `<div class="links">${s.links.map(l => `<a href="${esc(l[1])}">${esc(l[0])}</a>`).join("")}</div>` : ""}
+  </section>`).join("") + `<p class="muted" style="margin-top:40px">Updated ${esc(d.updated)}. Tied systems share a rank. "Local" means the model ran on our own GPUs.</p>`;
+})();
+</script>
+</body>
+</html>

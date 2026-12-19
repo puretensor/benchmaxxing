@@ -1,0 +1,243 @@
+{
+ "updated": "2026-12-19",
+ "studies": [
+  {
+   "id": "workday-3",
+   "title": "Workday 3",
+   "kicker": "Common suite",
+   "tasks": 52,
+   "summary": "52 fresh synthetic tasks across four kinds of work: a working program, a decision backed by the right records, a reconciled mailbox and a feasible placement plan. One submission per system, high reasoning, no external tools. A task counts only when the whole delivery is correct.",
+   "columns": [
+    [
+     "Code",
+     14
+    ],
+    [
+     "Evidence",
+     16
+    ],
+    [
+     "Mail",
+     10
+    ],
+    [
+     "Plans",
+     12
+    ]
+   ],
+   "rows": [
+    {
+     "system": "GPT-6.3 Astra",
+     "run": "client",
+     "added": "2026-12-18",
+     "scores": [
+      14,
+      16,
+      10,
+      12
+     ],
+     "total": 52
+    },
+    {
+     "system": "Gemini 4 Neon High",
+     "run": "client",
+     "added": "2026-12-18",
+     "scores": [
+      14,
+      16,
+      10,
+      12
+     ],
+     "total": 52
+    },
+    {
+     "system": "Claude Fable 5.2",
+     "run": "client",
+     "added": "2026-12-18",
+     "scores": [
+      14,
+      16,
+      10,
+      12
+     ],
+     "total": 52
+    },
+    {
+     "system": "Gemini Helium High",
+     "run": "client",
+     "added": "2026-12-19",
+     "scores": [
+      14,
+      16,
+      10,
+      12
+     ],
+     "total": 52
+    },
+    {
+     "system": "Claude Opus 5.5",
+     "run": "client",
+     "added": "2026-12-18",
+     "scores": [
+      14,
+      14,
+      9,
+      12
+     ],
+     "total": 49
+    },
+    {
+     "system": "Claude Sonnet 5.5",
+     "run": "client",
+     "added": "2026-12-18",
+     "scores": [
+      12,
+      14,
+      9,
+      12
+     ],
+     "total": 47
+    },
+    {
+     "system": "Gemini 4 Hydrogen High",
+     "run": "client",
+     "added": "2026-12-18",
+     "scores": [
+      11,
+      16,
+      9,
+      11
+     ],
+     "total": 47
+    },
+    {
+     "system": "DeepSeek V4.1 Flash 1214",
+     "run": "local",
+     "added": "2026-12-18",
+     "scores": [
+      12,
+      14,
+      8,
+      12
+     ],
+     "total": 46
+    },
+    {
+     "system": "Mistral 5 Flash Preview",
+     "run": "local",
+     "added": "2026-12-18",
+     "scores": [
+      5,
+      14,
+      8,
+      12
+     ],
+     "total": 39
+    },
+    {
+     "system": "DeepSeek V4.1 Flash 1017",
+     "run": "local",
+     "added": "2026-12-18",
+     "scores": [
+      3,
+      13,
+      8,
+      12
+     ],
+     "total": 36
+    },
+    {
+     "system": "Qwen4-35B-A3B MXFP8",
+     "run": "local",
+     "added": "2026-12-18",
+     "scores": [
+      0,
+      6,
+      6,
+      8
+     ],
+     "total": 20
+    },
+    {
+     "system": "Hydra 1 Flash",
+     "run": "local",
+     "added": "2026-12-19",
+     "scores": [
+      1,
+      4,
+      7,
+      3
+     ],
+     "total": 15
+    }
+   ],
+   "links": [
+    [
+     "Paper: Ten models and the limits of a perfect score (PDF)",
+     "https://puretensor.ai/papers/PT-R-2026-082_ten-models-and-the-limits-of-a-perfect-score_v1.0.pdf"
+    ],
+    [
+     "Anonymised results for the first ten systems (JSON)",
+     "https://puretensor.ai/papers/PT-R-2026-082_ten-models-and-the-limits-of-a-perfect-score_measurements.json"
+    ]
+   ],
+   "notes": [
+    "Published 18 December 2026 with ten systems. Gemini Helium High and Hydra 1 Flash were added on 19 December on the same frozen tasks.",
+    "Astra ran in Codex, the Claude models in Claude Code and the Gemini models in Antigravity. The other five ran by direct local inference on our own GPUs."
+   ]
+  },
+  {
+   "id": "hard-engineering",
+   "title": "Hard engineering",
+   "kicker": "Local models",
+   "tasks": 36,
+   "summary": "36 harder engineering tasks in two stages. Each program runs against 24 checks and a single failed check costs the whole task.",
+   "columns": [
+    [
+     "Confirm",
+     24
+    ],
+    [
+     "Escalation",
+     12
+    ]
+   ],
+   "rows": [
+    {
+     "system": "DeepSeek V4.1 Flash 1214",
+     "run": "local",
+     "added": "2026-12-19",
+     "scores": [
+      23,
+      10
+     ],
+     "total": 33
+    },
+    {
+     "system": "DeepSeek V4.1 Flash 1017",
+     "run": "local",
+     "added": "2026-12-19",
+     "scores": [
+      16,
+      2
+     ],
+     "total": 18
+    },
+    {
+     "system": "Hydra 1 Flash",
+     "run": "local",
+     "added": "2026-12-19",
+     "scores": [
+      8,
+      2
+     ],
+     "total": 10
+    }
+   ],
+   "links": [],
+   "notes": [
+    "Run on the three local checkpoints only, 19 December 2026."
+   ]
+  }
+ ]
+}
