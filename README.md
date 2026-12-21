@@ -44,9 +44,10 @@ Open one at https://github.com/puretensor/benchmaxxing/issues
 | Path | What |
 |---|---|
 | `tool/bmx.py` | The bench tool. One file, needs Python 3.9+ and aiohttp. Also the suite definition the server imports. |
+| `tool/build_results.py` | Bakes `site/results.json` into the tables in `site/results.html`. Run it after every edit to the JSON. |
 | `site/` | The static site. `site/bmx.py` is a byte copy of `tool/bmx.py`. |
 | `server/app.py` | FastAPI + SQLite API: keys, challenges, checks, scoring, boards, traces. |
-| `tests/` | `python3 -m unittest discover -s tests`: GPU detection against fake sysfs trees, no GPU needed. |
+| `tests/` | `python3 -m unittest discover -s tests`: GPU detection against fake sysfs trees, no GPU needed, and the Results page against its JSON. |
 
 Run it locally:
 

@@ -4,7 +4,26 @@ import html, json, pathlib
 
 SITE = pathlib.Path(__file__).resolve().parent.parent / "site"
 BEGIN, END = "<!-- results:begin -->", "<!-- results:end -->"
+WORDS = "zero one two three four five six seven eight nine ten".split()
 esc = lambda s: html.escape(str(s), quote=True)
+
+
+def check(s):
+    """Refuse rows that contradict themselves, their columns or their order."""
+    most, rows = [n for _, n in s["columns"]], s["rows"]
+    if sum(most) != s["tasks"]:
+        raise ValueError(f'{s["title"]}: the columns {most} do not add up to {s["tasks"]} tasks')
+    for r in rows:
+        v = r["scores"]
+        if (len(v) != len(most) or any(type(x) is not int or not 0 <= x <= n for x, n in zip(v, most))
+                or sum(v) != r["total"]):
+            raise ValueError(f'{s["title"]}, {r["system"]}: the scores {v} must be one whole number per column, '
+                             f'no higher than {most}, and add up to the total of {r["total"]}')
+        if r["run"] not in ("local", "client"):
+            raise ValueError(f'{s["title"]}, {r["system"]}: run must be "local" or "client", not {r["run"]!r}')
+    for a, b in zip(rows, rows[1:]):  # a rank is a row's position
+        if a["total"] < b["total"]:
+            raise ValueError(f'{s["title"]}: list {b["system"]} ({b["total"]}) above {a["system"]} ({a["total"]})')
 
 
 def difficulty(s):
@@ -17,6 +36,8 @@ def difficulty(s):
     if (len(levels) != 3 or systems != len(scores) or sum(v["tasks"] for v in levels) != tasks
             or sum(v["passes"] for v in levels) != sum(scores)):
         raise ValueError("Recalibrate difficulty against this panel before publishing")
+    if not any(f" {n} published " in c["description"] for n in (systems, *WORDS[systems:systems + 1])):
+        raise ValueError(f'{c["category"]}: the description must say "{systems} published", like the panel')
     out = ['<div class="calibration">',
            f'<h3>{esc(c["category"])} <span class="tag">Provisional levels</span></h3>',
            f'<p>{esc(c["description"])}</p>', '<div class="bands">']
@@ -26,12 +47,15 @@ def difficulty(s):
         total, reduced = systems * count, (systems - 1) * count
         rate = passed / total
         low, high = v["omit_min"] / reduced, v["omit_max"] / reduced
-        if count % size or not (0 <= low <= rate <= high <= 1 and rate <= previous):
-            raise ValueError("Invalid calibration")
+        # Levels 1 and 3 hold two groups each, and leaving one system out takes 0 to count passes off a level
+        if (count % size or (n != 2 and count != 2 * size)
+                or not (0 <= low <= rate <= high <= 1 and rate <= previous)
+                or not passed - count <= v["omit_min"] <= v["omit_max"] <= passed):
+            raise ValueError(f'{c["category"]}, Level {n}: invalid calibration')
         previous = rate
-        out.append(f'<div class="band"><b>Level {n}</b><strong>{rate:.1%}</strong>'
+        out.append(f'<div class="band"><b>Level {n}</b>&nbsp;<strong>{rate:.1%}</strong>'
                    f'<span class="bar" aria-hidden="true"><i style="width:{rate:.2%}"></i></span>'
-                   f'<div>{passed}/{total} solved · {count} tasks</div>'
+                   f'<div>{passed}/{total} attempts solved · {count} tasks</div>'
                    f'<div class="muted">Omit one system · {low:.1%}–{high:.1%}</div></div>')
     out += ['</div>', '<details><summary>How we estimate difficulty</summary>',
             f'<p>{esc(c["method"])}</p></details></div>']
@@ -47,6 +71,7 @@ def column_header(column):
 
 
 def study(s):
+    check(s)
     rows = s["rows"]
     top = [r for r in rows if r["total"] == s["tasks"]]
     sat = len(top) >= 2  # several perfect scores: the suite has hit its ceiling and cannot order them
@@ -63,10 +88,10 @@ def study(s):
     for r in rows:
         rank = next(i for i, x in enumerate(rows) if x["total"] == r["total"]) + 1
         mx = sat and r["total"] == s["tasks"]
-        local = '<span class="tag">local</span>' if r["run"] == "local" else ""
+        local = '&nbsp;<span class="tag">local</span>' if r["run"] == "local" else ""
         cells = "".join(f'<td{"" if v else " class=zero"}>{v}</td>' for v in r["scores"])
         out.append(f'      <tr{" class=sat" if mx else ""}><td class="rank">{"=" if mx else rank}</td><th class="l" scope="row">{esc(r["system"])}{local}</th>{cells}'
-                   f'<td><span class="score"><span class="bar" aria-hidden="true"><i style="width:{100 * r["total"] / s["tasks"]:.1f}%"></i></span>{"<span class=max>max</span>" if mx else ""}{r["total"]}</span></td></tr>')
+                   f'<td><span class="score"><span class="bar" aria-hidden="true"><i style="width:{100 * r["total"] / s["tasks"]:.1f}%"></i></span>{r["total"]}</span></td></tr>')
     out += ["      </tbody></table>", "    </div>",
             '    <div class="notes muted">' + "".join(f"<p>{esc(n)}</p>" for n in s["notes"]) + "</div>"]
     out.append(difficulty(s))
@@ -75,15 +100,23 @@ def study(s):
     return "\n".join(out + ["  </section>"])
 
 
-def main():
+def render():
+    """The whole of results.html, with the tables between its markers built from results.json."""
     d = json.loads((SITE / "results.json").read_text(encoding="utf-8"))
+    if any(r["added"] > d["updated"] for s in d["studies"] for r in s["rows"]):
+        raise ValueError('Set "updated" to the date of the newest row before publishing')
     body = "\n".join(study(s) for s in d["studies"]) + (
         f'\n  <p class="muted" style="margin-top:40px">Updated {esc(d["updated"])}. Tied systems share a rank; "=" marks systems at the maximum score, which the suite cannot order. '
         '"Local" means the model ran on our own GPUs.</p>')
-    p = SITE / "results.html"
-    t = p.read_text(encoding="utf-8")
-    a, b = t.index(BEGIN) + len(BEGIN), t.index(END)
-    p.write_text(t[:a] + "\n" + body + "\n  " + t[b:], encoding="utf-8")
+    t = (SITE / "results.html").read_text(encoding="utf-8")
+    a = t.index(BEGIN) + len(BEGIN)
+    return t[:a] + "\n" + body + "\n  " + t[t.index(END, a):]
+
+
+def main():
+    page, tmp = render().encode("utf-8"), SITE / "results.html.tmp"
+    tmp.write_bytes(page)  # swapped in whole, so a failed write cannot leave the page cut off
+    tmp.replace(SITE / "results.html")
 
 
 if __name__ == "__main__":
