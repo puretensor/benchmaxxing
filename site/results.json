@@ -289,7 +289,7 @@
    ],
    "links": [],
    "notes": [
-    "The published panel covers four local checkpoints tested on 19 December 2026.",
+    "The published panel covers four local checkpoints tested on 19 December 2026. Muse Glimmer 1.5 was added after the first three were published.",
     "Muse Glimmer 1.5 passed 801 of 864 checks and solved 31 of 36 scheduling problems outright."
    ],
    "calibration": {
