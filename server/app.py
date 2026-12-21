@@ -566,7 +566,12 @@ if os.environ.get("BMX_DEV"):  # local development: serve the static site too (n
     def dev_run(rid: str):
         return FileResponse(SITE / "run.html")
 
-    app.mount("/", StaticFiles(directory=SITE, html=True), name="site")
+    class Site(StaticFiles):  # the pages link to /results, the file is results.html
+        def lookup_path(self, path):
+            full, stat = super().lookup_path(path)
+            return (full, stat) if stat else super().lookup_path(path + ".html")
+
+    app.mount("/", Site(directory=SITE, html=True), name="site")
 
 
 def rescore(ids, dry_run=False):
