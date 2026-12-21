@@ -290,7 +290,7 @@
    "links": [],
    "notes": [
     "The published panel covers four local checkpoints tested on 19 December 2026. Muse Glimmer 1.5 was added after the first three were published, on the same frozen tasks.",
-    "Muse Glimmer 1.5 passed 801 of 864 checks and solved 31 of 36 scheduling problems outright."
+    "Out of 864 checks, DeepSeek V4.1 Flash 1214 passed 806, Muse Glimmer 1.5 passed 801, DeepSeek V4.1 Flash 1017 passed 466 and Hydra 1 Flash passed 448. Only tasks that pass all 24 checks count in the table."
    ],
    "calibration": {
     "category": "Scheduling & Optimisation",
