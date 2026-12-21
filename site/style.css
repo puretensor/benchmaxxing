@@ -13,18 +13,21 @@
   font-family:var(--sans); color:var(--text); line-height:1.55; -webkit-font-smoothing:antialiased;
   color-scheme:light; background:var(--bg); scroll-padding-top:32px; accent-color:var(--tok);
 }
-[data-theme="dark"]{
-  color-scheme:dark;
-  --bg:#090e18; --panel:#101827; --panel2:#192437; --line:#253248; --line2:#354660;
-  --text:#f0f5ff; --strong:#d5e0f3; --dim:#b7c4db; --faint:#99abc6;
-  --tok:#82a7ff; --tok2:#a0bfff; --pre:#60dbf5; --ok:#62dfb2; --warn:#ffc57c; --bad:#ff9292;
-  --action:#315bf0; --action-hover:#204ad9; --contrast-hover:#ccdcfb;
-  --tint:#0c1321; --hero-end:#101e3a; --mesh:#84afff12;
-  --selected:#192f5c; --selected-line:#4164a8; --meter:#24385e;
-  --ok-bg:#0e372f; --warn-bg:#422d17;
+/* On screen only: paper is white, so printing always uses the colours above. */
+@media screen{
+  [data-theme="dark"]{
+    color-scheme:dark;
+    --bg:#090e18; --panel:#101827; --panel2:#192437; --line:#253248; --line2:#354660;
+    --text:#f0f5ff; --strong:#d5e0f3; --dim:#b7c4db; --faint:#99abc6;
+    --tok:#82a7ff; --tok2:#a0bfff; --pre:#60dbf5; --ok:#62dfb2; --warn:#ffc57c; --bad:#ff9292;
+    --action:#315bf0; --action-hover:#204ad9; --contrast-hover:#ccdcfb;
+    --tint:#0c1321; --hero-end:#101e3a; --mesh:#84afff12;
+    --selected:#192f5c; --selected-line:#4164a8; --meter:#24385e;
+    --ok-bg:#0e372f; --warn-bg:#422d17;
+  }
+  [data-theme="dark"] .github img{filter:invert(1)}
+  [data-theme="dark"] .mark img,[data-theme="dark"] .art canvas{filter:brightness(1.45) saturate(.85)}
 }
-[data-theme="dark"] .github img{filter:invert(1)}
-[data-theme="dark"] .mark img,[data-theme="dark"] .art canvas{filter:brightness(1.45) saturate(.85)}
 *{box-sizing:border-box}
 body,h1,h2,h3,p,pre{margin:0}
 body{display:flex;flex-direction:column;min-height:100vh}
