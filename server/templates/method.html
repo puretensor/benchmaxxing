@@ -1,0 +1,70 @@
+{# /method: a document with a sticky contents. Facts come from benchmaxxing/content.py through queries.method_view. #}
+{% extends "base.html" %}
+{% block head %}<link rel="stylesheet" href="{{ asset('css/doc.css') }}">{% endblock %}
+{% block scripts %}<script type="module" src="{{ asset('js/doc.js') }}"></script>{% endblock %}
+{% block main %}
+<div class="wrap">
+  <header class="doc-head">
+    <h1 class="h1">How a run is recorded, checked and scored.</h1>
+    <p class="sub">{{ view.intro }}</p>
+  </header>
+
+  <div class="doc">
+    <nav class="toc" aria-label="Contents">
+      <p class="toc-h">On this page</p>
+      <ol>{% for c in view.contents %}<li><a href="#{{ c.id }}">{{ c.title }}</a></li>{% endfor %}</ol>
+    </nav>
+
+    <article class="doc-body">
+      <section id="suite" aria-labelledby="suite-h">
+        <h2 id="suite-h">The suite <span class="ver">{{ view.suite.version }}</span></h2>
+        <p class="prose">{{ view.suite_text.intro }}</p>
+
+        <table class="mt stack" role="table" aria-label="Benchmark suite">
+          <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Scene</th><th scope="col" role="columnheader">What it runs</th><th scope="col" class="num" role="columnheader">Agents</th><th scope="col" class="num" role="columnheader">Context</th><th scope="col" class="num" role="columnheader">Output cap</th></tr></thead>
+          <tbody role="rowgroup">{% for s in view.suite.scenes %}
+            <tr role="row"><th scope="row" class="c-scene" role="rowheader"><code>{{ s.id }}</code></th><td class="c-what" role="cell">{{ s.title }}</td>
+              <td class="num" role="cell" data-label="Agents">{{ s.agents }}</td>
+              <td class="num" role="cell" data-label="Context">{% if s.ctx_chars %}{{ s.ctx_chars|num }} chars{% else %}task only{% endif %}</td>
+              <td class="num" role="cell" data-label="Output cap">{{ s.max_tokens|num }}</td></tr>{% endfor %}
+          </tbody>
+        </table>
+
+        <div class="prose">
+          <h3>{{ view.suite_text.coding.title }}</h3><p>{{ view.suite_text.coding.text }}</p>
+          <h3>{{ view.suite_text.context.title }}</h3><p>{{ view.suite_text.context.text }}</p>
+          <h3>{{ view.suite_text.sampling.title }}</h3><p>{{ view.suite_text.sampling.text }}</p>
+        </div>
+
+        <dl class="facts files">
+          <div><dt>Corpus</dt><dd><a href="{{ view.suite.corpus_url }}">bmx-suite-1-corpus.txt</a>, {{ view.suite.corpus_bytes|num }} bytes, sha256 <code>{{ view.suite.corpus_sha256 }}</code>.</dd></div>
+          <div><dt>Tool</dt><dd><a href="{{ view.suite.tool_url }}">bmx.py</a> {{ view.suite.tool_version }}, sha256 <code>{{ view.suite.tool_sha256 }}</code>.</dd></div>
+        </dl>
+      </section>
+
+      <section id="metrics" aria-labelledby="metrics-h">
+        <h2 id="metrics-h">What each number means</h2>
+        <dl class="def">{% for m in view.metrics %}<div><dt>{{ m.name }}</dt><dd>{{ m.text }}</dd></div>{% endfor %}</dl>
+      </section>
+
+      <section id="checks" aria-labelledby="checks-h">
+        <h2 id="checks-h">What the server checks</h2>
+        <p class="prose">{{ view.checks_intro }}</p>
+        <h3>Hard (rejected)</h3>
+        <dl class="def">{% for c in view.hard_checks %}<div><dt>{{ c.name }}</dt><dd>{{ c.text }}</dd></div>{% endfor %}</dl>
+        <h3>Soft (flagged)</h3>
+        <dl class="def soft">{% for c in view.soft_checks %}<div><dt>{{ c.name }}</dt><dd>{{ c.text }}</dd></div>{% endfor %}</dl>
+        {% set n = view.check_counts %}
+        <p class="prose">{{ n.total }} checks across the suite: {{ n.per_scene }} soft checks for each scene with more than one agent and {{ n.per_single_agent_scene }} for each single-agent scene.</p>
+      </section>
+
+      <section id="limits" aria-labelledby="limits-h">
+        <h2 id="limits-h">What checks can't do</h2>
+        <p class="prose">{{ view.cannot }}</p>
+      </section>
+
+      <p class="end"><a href="{{ view.issues_url }}">Issues</a> · <a href="{{ view.repo_url }}">Source</a></p>
+    </article>
+  </div>
+</div>
+{% endblock %}

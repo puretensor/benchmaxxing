@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block head %}<link rel="stylesheet" href="{{ asset('css/doc.css') }}">{% endblock %}
+{% block main %}
+<div class="wrap lost">
+  <header class="doc-head">
+    <p class="code">Error {{ status }}</p>
+    <h1 class="h1">{{ message }}</h1>
+    <p class="sub">Try one of these instead.</p>
+  </header>
+  <div class="lost-cols">
+    <nav aria-labelledby="lost-go"><h2 id="lost-go">Go to</h2>
+      <ul>{% for l in links %}<li><a href="{{ l.url }}">{{ l.text }}</a></li>{% endfor %}</ul></nav>
+    {% if recent_runs %}<nav aria-labelledby="lost-runs"><h2 id="lost-runs">Latest runs</h2>
+      <ul>{% for r in recent_runs %}<li><a href="{{ r.url }}">{{ r.label }}</a></li>{% endfor %}</ul></nav>{% endif %}
+  </div>
+</div>
+{% endblock %}

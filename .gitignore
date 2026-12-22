@@ -1,6 +1,9 @@
 devdata/
+/data/
+/server/data/
 devkey.json
 prodkey.json
 *.log
 __pycache__/
 *.bmx.gz
+.pytest_cache/

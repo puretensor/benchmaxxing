@@ -1,0 +1,1 @@
+(function(){var k="bmx-theme",r=document.documentElement,s;try{s=localStorage.getItem(k)}catch(e){}var d=s==="dark"||(s!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches);r.dataset.theme=d?"dark":"light";r.classList.add("js")})();

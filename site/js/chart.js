@@ -1,0 +1,84 @@
+// Chart behaviour on top of the server-drawn SVG: point at a line, a name, a bar or a table row and that setup goes
+// ink, its values at every load appear in the readout line above the chart. The server draws everything; this only
+// toggles classes and writes text.
+
+const AGENTS = [1, 8, 16, 32, 64];
+const nf = (v, d = 0) => v.toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d });
+const FORMAT = {
+  agg_tps: (v) => nf(v, v >= 100 ? 0 : 1),
+  per_agent_tps: (v) => nf(v, v >= 100 ? 0 : 1),
+  ttft_median_s: (v) => (v < 1 ? `${nf(v * 1000)} ms` : `${nf(v, v >= 10 ? 1 : 2)} s`),
+  tok_per_joule: (v) => nf(v, 2),
+};
+const UNIT = { agg_tps: 'tok/s in total', per_agent_tps: 'tok/s for each agent', ttft_median_s: 'to the first token', tok_per_joule: 'tok/J' };
+
+// The hint under no focus: worded for a mouse (point) and for a finger (tap); css shows the one that fits the device.
+function hint() {
+  const wrap = Object.assign(document.createElement('span'), { className: 'at-l hint' });
+  wrap.append(
+    Object.assign(document.createElement('span'), { className: 'h-fine', textContent: 'Point at a line or a row to read its values.' }),
+    Object.assign(document.createElement('span'), { className: 'h-touch', textContent: 'Tap a line to read its values.' }),
+  );
+  return wrap;
+}
+
+export function initChart(host) {
+  let sticky = null;
+  const $ = (sel) => [...host.querySelectorAll(sel)];
+
+  function readout(id) {
+    const fig = host.querySelector('.sc');
+    const out = host.querySelector('.sc-readout');
+    if (!fig || !out) return;
+    const metric = fig.dataset.metric;
+    const ser = fig.querySelector(`.sc-svg.lin .ser[data-run="${id}"]`);
+    out.replaceChildren();
+    if (!ser) {
+      out.append(hint());
+      return;
+    }
+    const pts = Object.fromEntries((ser.dataset.pts || '').split(' ').filter(Boolean).map((p) => p.split(':')).map(([a, v]) => [a, parseFloat(v)]));
+    const cur = host.querySelector('.ruler a.stop[aria-current]')?.dataset.scene;
+    const curAgents = cur && /^c\d+$/.test(cur) ? parseInt(cur.slice(1), 10) : null;
+    const name = document.createElement('b');
+    name.textContent = ser.dataset.name;
+    out.append(name, Object.assign(document.createElement('span'), { className: 'at-l', textContent: UNIT[metric] || '' }));
+    for (const a of AGENTS) {
+      const wrap = document.createElement('span');
+      const l = Object.assign(document.createElement('span'), { className: 'at-l' + (a === curAgents ? ' on' : ''), textContent: `${a} ` });
+      const v = Object.assign(document.createElement('span'), { className: 'v', textContent: a in pts ? FORMAT[metric](pts[a]) : 'not run' });
+      wrap.append(l, v);
+      out.append(wrap);
+    }
+  }
+
+  function focus(id) {
+    const fig = host.querySelector('.sc');
+    fig?.classList.toggle('has-focus', !!id);
+    $('[data-run]').forEach((el) => el.classList.toggle('is-focus', !!id && el.dataset.run === id));
+    if (fig) readout(id);
+  }
+
+  const idOf = (t) => t.closest?.('[data-run]')?.dataset.run || null;
+  const inScope = (t) => t.closest?.('.sc-svg, .sc-end, tbody tr, .bars li');
+  host.addEventListener('pointerover', (e) => {
+    if (e.pointerType === 'touch' || !inScope(e.target)) return;
+    focus(idOf(e.target));
+  });
+  host.addEventListener('pointerout', (e) => {
+    if (e.pointerType === 'touch' || !inScope(e.target)) return;
+    if (inScope(e.relatedTarget || document.body) && idOf(e.relatedTarget) === idOf(e.target)) return;
+    focus(sticky);
+  });
+  host.addEventListener('focusin', (e) => { if (e.target.closest?.('tbody tr')) focus(idOf(e.target)); });
+  host.addEventListener('focusout', (e) => { if (e.target.closest?.('tbody tr')) focus(sticky); });
+  // touch and click on a line: keep it until the next tap elsewhere
+  host.addEventListener('click', (e) => {
+    const hit = e.target.closest?.('.sc-svg .ser');
+    if (hit) { sticky = sticky === hit.dataset.run ? null : hit.dataset.run; focus(sticky); }
+    else if (!e.target.closest('tbody tr, .sc-end')) { sticky = null; focus(null); }
+  });
+  host.addEventListener('bmx:swap', () => { if (sticky && !host.querySelector(`.ser[data-run="${sticky}"]`)) sticky = null; focus(sticky); });
+  focus(null);
+  return { focus };
+}

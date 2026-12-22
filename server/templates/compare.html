@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+{% from "_macros.html" import scale_chart, missing, ttft %}
+{% set runs = view.runs %}
+{% set ids = runs|map(attribute='id')|list %}
+{% set metrics = [('agg_tps', 'Total, tok/s', 'All agents together. Higher is better.'), ('per_agent_tps', 'Each agent, tok/s', 'The median agent. Log scale. Higher is better.'), ('ttft_median_s', 'First token', 'Median wait. Log scale. Lower is better.'), ('tok_per_joule', 'Per joule, tok/J', 'Missing where a scene ran under 5 seconds. Higher is better.')] %}
+{% set main_keys = ['agg_tps', 'per_agent_tps', 'ttft_median_s', 'ttft_p90_s', 'tok_per_joule'] %}
+{% set n_more = namespace(v=0) %}
+{% for s in view.scenes %}{% for row in s.rows if row.key not in main_keys %}{% set n_more.v = n_more.v + 1 %}{% endfor %}{% endfor %}
+
+{% macro line_key(i) %}<svg class="cr-line s{{ i }}" viewBox="0 0 44 6" aria-hidden="true" focusable="false"><line x1="1" x2="43" y1="3" y2="3"/></svg>{% endmacro %}
+
+{% macro adder(view, ids, label) %}
+{% if view.choices and view.count < view.max %}
+<details class="add" id="cmp-add"{% if not ids %} open{% endif %}>
+  <summary>{{ label }}</summary>
+  <div class="add-panel">
+    <p class="add-h" id="cmp-add-h">{{ 'Pick a run to add' if ids else 'Pick the first run' }}. The best run of each setup is listed.</p>
+    <ul class="add-list" aria-labelledby="cmp-add-h">
+      {% for c in view.choices %}
+      <li><a href="{{ qs('/compare', runs=(ids + [c.id])|join(',')) }}" data-find="{{ (c.label ~ ' ' ~ c.hardware ~ ' ' ~ c.handle)|lower }}"><span class="a-n">{{ c.label }}</span><span class="a-s">{{ c.hardware }}{% if c.handle %} · {{ c.handle }}{% endif %}</span></a></li>
+      {% endfor %}
+    </ul>
+  </div>
+</details>
+{% endif %}
+{% endmacro %}
+
+{% block head %}<link rel="stylesheet" href="{{ asset('css/compare.css') }}">{% endblock %}
+
+{% block main %}
+<div class="wrap"><div class="pagehead">
+  <h1>{% if view.empty %}Compare runs{% elif view.count == 1 %}Compare this run with another{% else %}Comparing {{ view.count }} runs{% endif %}</h1>
+  <p class="sub">Up to {{ view.max }} runs side by side: how each one scales with load, then every measurement. The best value in each row is marked.</p>
+</div></div>
+
+<div class="wrap cmp">
+{% if view.missing or view.truncated %}
+<div class="notice" role="status">
+  {% if view.missing %}<p>{% if view.missing|length == 1 %}No run has the id <code>{{ view.missing[0]|truncate(40, true, '…') }}</code>. It may have been removed.{% else %}No runs have these ids: {% for m in view.missing %}<code>{{ m|truncate(40, true, '…') }}</code>{{ ', ' if not loop.last }}{% endfor %}. They may have been removed.{% endif %}{% if not view.empty %} The rest are shown.{% endif %}</p>{% endif %}
+  {% if view.truncated %}<p>Only the first {{ view.max }} runs are shown.</p>{% endif %}
+</div>
+{% endif %}
+
+{% if view.empty %}
+<section class="empty-state" aria-labelledby="e-h">
+  <h2 id="e-h">Pick runs to compare</h2>
+  <p class="lede">On the <a href="/board">board</a>, tick the rows you want and choose Compare. Or start from here.</p>
+  {{ adder(view, ids, 'Pick a run') }}
+  {% if view.pairs %}
+  <h3 class="e-sub">Two comparisons worth a look</h3>
+  <ul class="pairs">
+    {% for p in view.pairs %}
+    <li><a class="pair" href="{{ p.url }}"><span class="p-t">{{ p.title }}</span><span class="p-n">{{ p.labels[0] }}</span><span class="p-v">against</span><span class="p-n">{{ p.labels[1] }}</span></a></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+{% else %}
+
+<section class="strip" aria-label="The runs being compared">
+  <ol class="runs" style="--n:{{ view.count }}">
+    {% for h in runs %}
+    <li class="cr" data-run="{{ h.id }}">
+      <span class="cr-top">{{ line_key(loop.index0) }}<span class="cr-n"><span class="sr">Run </span>{{ loop.index }}</span></span>
+      <a class="cr-name" href="{{ h.url }}">{{ h.model_name }}{% if h.quant %} · {{ h.quant }}{% endif %}</a>
+      <span class="cr-sub" title="{{ h.hardware_full }}">{{ h.hardware_text }}</span>
+      <span class="cr-sub">{{ [h.engine ~ (' ' ~ h.engine_version if h.engine_version else ''), h.handle]|select|join(' · ') }}</span>
+      {% if h.status == 'flagged' %}<span class="cr-flag">Flagged</span>{% endif %}
+      <a class="tbtn cr-rm" href="{{ view.remove_urls[h.id] }}" rel="nofollow">Remove<span class="sr"> run {{ loop.index }}, {{ h.model_name }}</span></a>
+    </li>
+    {% endfor %}
+    {% if view.count < view.max %}
+    <li class="cr cr-add">
+      <span class="cr-top"><span class="cr-n">{{ view.count + 1 }}</span></span>
+      {{ adder(view, ids, 'Add a run') }}
+      {% if view.count == 1 %}<p class="cr-hint">Add a second run to see which is better at each load.</p>{% endif %}
+    </li>
+    {% endif %}
+  </ol>
+</section>
+
+<section class="charts" aria-labelledby="ch-h">
+  <h2 id="ch-h">How each run scales</h2>
+  <div class="grid" style="--n:{{ view.count }}">
+    {% for key, title, note in metrics %}
+    <div class="chart-cell">
+      <h3 id="h-{{ key }}">{{ title }}</h3>
+      {% if sc[key].linear.empty %}
+      <p class="c-note c-none">{{ 'No power was measured for these runs, or every scene ran under 5 seconds.' if key == 'tok_per_joule' else 'No run has this measurement.' }}</p>
+      {% else %}
+      {{ scale_chart(sc[key], 'cmp-' ~ key, multi=true, end='index', top=4, x_labels=true, title=title ~ ' against agents at once') }}
+      <p class="c-note">{{ note }}</p>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  <p class="note c-cap">Agents at once run left to right, from 1 to 64. The numbers at the line ends match the numbered runs above. A line breaks where a run did not do that load. The two long-prompt loads are in the table.</p>
+</section>
+
+<section class="detail" aria-labelledby="t-h">
+  <div class="t-head">
+    <h2 id="t-h">Every number</h2>
+    {% if n_more.v %}<button class="tbtn" type="button" id="more-btn" aria-pressed="false" hidden>Show all measurements</button>{% endif %}
+  </div>
+  <p class="note t-note">Best is the highest value, or for first-token times the lowest. Where a value was not measured there is a dash. Power, scene time and token counts have no best.</p>
+
+  <div class="table-wrap" id="cmp-wrap">
+  <table class="tbl cmp-t" id="cmp-t" style="--n:{{ view.count }}">
+    <caption class="sr">Setup and measurements for {{ view.count }} runs, one column per run</caption>
+    <colgroup><col class="l">{% for h in runs %}<col>{% endfor %}</colgroup>
+    <thead>
+      <tr>
+        <th scope="col"><span class="sr">Measure</span></th>
+        {% for h in runs %}<th scope="col" data-n="{{ loop.index }}" data-run="{{ h.id }}"><span class="h-in">{{ line_key(loop.index0) }}<span class="h-n">{{ loop.index }}</span><span class="h-name">{{ h.model_name }}{% if h.quant %} · {{ h.quant }}{% endif %}</span></span></th>{% endfor %}
+      </tr>
+    </thead>
+    <tbody class="setup">
+      <tr class="grp"><th scope="colgroup" colspan="{{ view.count + 1 }}"><span class="g-t">Setup</span></th></tr>
+      {% for row in view.setup_rows %}
+      <tr class="{{ ('differs' if row.differs else 'same') if view.count > 1 }}">
+        <th scope="row">{{ row.label }}{% if view.count > 1 %}<span class="sr">{{ ', differs' if row.differs else ', same in every run' }}</span>{% endif %}</th>
+        {% for v in row['values'] %}<td data-n="{{ loop.index }}">{% if v is none or v == '' %}{{ missing('not given') }}{% elif row.key == 'status' %}{{ 'Flagged' if v == 'flagged' else 'Verified' }}{% else %}{{ v|nb }}{% endif %}</td>{% endfor %}
+      </tr>
+      {% endfor %}
+    </tbody>
+    {% for s in view.scenes %}
+    <tbody class="scene" id="s-{{ s.id }}">
+      <tr class="grp">
+        <th scope="colgroup" colspan="{{ view.count + 1 }}"><span class="g-t">{{ s.title }}</span>{% if s.kind == 'context' %}<span class="g-s">{{ 'Each agent reads about 32K tokens before it writes.' if s.id == 'ctx32k' else 'One agent reads about 125K tokens before it writes.' }}</span>{% endif %}</th>
+      </tr>
+      {% if s.present|reject|list or s.statuses|select('equalto', 'flagged')|list %}
+      <tr class="state">
+        <th scope="row">Result</th>
+        {% for p in s.present %}<td data-n="{{ loop.index }}">{% if not p %}<span class="nr">Not run</span>{% elif s.statuses[loop.index0] == 'flagged' %}<span class="fl">Flagged</span>{% else %}<span class="ok">Verified</span>{% endif %}</td>{% endfor %}
+      </tr>
+      {% endif %}
+      {% for row in s.rows %}
+      <tr class="m{{ ' more' if row.key not in main_keys }}">
+        {% set isT = row.key.startswith('ttft') %}
+        <th scope="row">{{ row.label }}{% if row.unit and not isT %} <span class="u">{{ row.unit }}</span>{% endif %}</th>
+        {% for t in row.texts %}
+        {% set isbest = loop.index0 in row.best %}
+        <td data-n="{{ loop.index }}"{% if isbest %} class="is-best"{% endif %}>
+          {%- if row['values'][loop.index0] is none -%}{{ missing('not run' if not s.present[loop.index0] else 'not measured') }}
+          {%- elif isbest -%}<b>{{ ttft(row['values'][loop.index0]) if isT else t }}</b> <span class="best">best</span>
+          {%- else -%}{{ ttft(row['values'][loop.index0]) if isT else t }}{%- endif -%}
+        </td>
+        {% endfor %}
+      </tr>
+      {% endfor %}
+    </tbody>
+    {% endfor %}
+  </table>
+  </div>
+</section>
+
+{% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}<script type="module" src="{{ asset('js/compare.js') }}"></script>{% endblock %}

@@ -1,0 +1,146 @@
+{# Shared components. Documented with examples in COMPONENTS.md. Import with:
+   {% from "_macros.html" import ruler, run_ruler, readings, scale_chart, readout, bar_list, codebox, ordinal, ttft, missing %} #}
+
+{# ------------------------------------------------------------ small text helpers (one-line outputs) #}
+{% macro ordinal(n) %}{{ n }}{{ 'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th') }}{% endmacro %}
+{# First-token time as people say it: 190 ms under a second, 4.6 s above. v is seconds or none. #}
+{% macro ttft(v) %}{% if v is none %}–{% elif v < 1 %}{{ (v * 1000)|round|int|num }} ms{% else %}{{ v|num(1 if v >= 10 else 2) }} s{% endif %}{% endmacro %}
+{# A value that was not run or not measured. Always reads as words to a screen reader. #}
+{% macro missing(word='not run') %}<span class="none" title="{{ word }}">–<span class="sr"> {{ word }}</span></span>{% endmacro %}
+
+{# ------------------------------------------------------------ the ruler
+   stops: list of dicts {id, agents, kind ('agents'|'context'), title, url (none = not run), active, count (optional)}.
+   In suite order. Agent stops sit on a linear 1..64 scale; the two context stops sit in a short separate segment.
+   Wrap content in {% call ruler(stops) %}...{% endcall %} to put a chart under it that shares the reading line. #}
+{% macro ruler(stops, id='ruler', label='Load: how many agents at once') %}
+{% set ns = namespace(at=1, at_o=1, kind='agents', n=0) %}
+{% for s in stops if s.kind == 'agents' %}
+  {% if s.active %}{% set ns.at = (s.agents - 1) / 63 %}{% set ns.at_o = loop.index0 / 4 %}{% endif %}
+{% endfor %}
+{% for s in stops if s.active %}{% set ns.kind = s.kind %}{% endfor %}
+<div class="instrument" id="{{ id }}-i" data-kind="{{ ns.kind }}" style="--at-n:{{ ns.at|round(4) }};--at-o:{{ ns.at_o }}">
+  <nav class="ruler" id="{{ id }}" aria-label="{{ label }}">
+    <div class="r-plot">
+      <div class="r-rail"></div>
+      <svg class="r-ticks r-lin" viewBox="0 0 63 12" preserveAspectRatio="none" aria-hidden="true">{% for i in range(0, 64) %}<line x1="{{ i }}" x2="{{ i }}" y1="0" y2="{{ 10 if i % 8 == 7 else 6 }}"/>{% endfor %}</svg>
+      <svg class="r-ticks r-ord" viewBox="0 0 16 12" preserveAspectRatio="none" aria-hidden="true">{% for i in range(0, 17) if i % 4 != 0 %}<line x1="{{ i }}" x2="{{ i }}" y1="0" y2="6"/>{% endfor %}</svg>
+      {% for s in stops if s.kind == 'agents' %}
+        {% set nm = s.title ~ (' (' ~ s.count ~ ' ' ~ ('setup' if s.count == 1 else 'setups') ~ ')' if s.count is defined and s.count is not none else '') %}
+        {% if s.url %}<a class="stop" href="{{ s.url }}" data-scene="{{ s.id }}" style="--x:{{ ((s.agents - 1) / 63)|round(4) }};--xo:{{ loop.index0 / 4 }}"{% if s.active %} aria-current="true"{% endif %} aria-label="{{ nm }}"><span class="stop-l">{{ s.agents }}</span></a>
+        {% else %}<span class="stop is-missing" style="--x:{{ ((s.agents - 1) / 63)|round(4) }};--xo:{{ loop.index0 / 4 }}"><span class="stop-l">{{ s.agents }}<span class="sr">: {{ s.title }}, not run</span></span></span>{% endif %}
+      {% endfor %}
+    </div>
+    <div class="r-side">
+      <div class="r-rail"></div>
+      {% for s in stops if s.kind == 'context' %}
+        {% set nm = s.title ~ (' (' ~ s.count ~ ' ' ~ ('setup' if s.count == 1 else 'setups') ~ ')' if s.count is defined and s.count is not none else '') %}
+        {% set long = '%d × %s' % (s.agents if s.id == 'ctx32k' else 1, '32K' if s.id == 'ctx32k' else '125K') %}
+        {% set short = '32K' if s.id == 'ctx32k' else '125K' %}
+        {% if s.url %}<a class="stop" href="{{ s.url }}" data-scene="{{ s.id }}" style="--x:{{ 0.3 if loop.first else 0.72 }};--xs:{{ 0.3 if loop.first else 0.7 }}"{% if s.active %} aria-current="true"{% endif %} aria-label="{{ nm }}"><span class="stop-l"><span class="long">{{ long }}</span><span class="short">{{ short }}</span></span></a>
+        {% else %}<span class="stop is-missing" style="--x:{{ 0.3 if loop.first else 0.72 }};--xs:{{ 0.3 if loop.first else 0.7 }}"><span class="stop-l"><span class="long">{{ long }}</span><span class="short">{{ short }}</span><span class="sr">: {{ s.title }}, not run</span></span></span>{% endif %}
+      {% endfor %}
+      <span class="r-cap" aria-hidden="true">Long prompts</span>
+    </div>
+  </nav>
+  <span class="at" aria-hidden="true"></span>
+  {% if caller is defined %}{{ caller() }}{% endif %}
+</div>
+{% endmacro %}
+
+{# The ruler for a run page: stops come from view.scenes (the loads the run has, linked) and view.missing_scenes (muted). #}
+{% macro run_ruler(view, id='ruler') %}
+{% set have = {} %}{% set miss = {} %}{% set stops = [] %}
+{% for s in view.scenes %}{% set _ = have.update({s.id: s}) %}{% endfor %}
+{% for s in view.missing_scenes %}{% set _ = miss.update({s.id: s}) %}{% endfor %}
+{% for sid in scene_order %}
+  {% if sid in have %}{% set s = have[sid] %}{% set _ = stops.append({'id': s.id, 'agents': s.agents, 'kind': s.kind, 'title': s.title, 'url': s.url, 'active': s.selected}) %}
+  {% elif sid in miss %}{% set s = miss[sid] %}{% set _ = stops.append({'id': s.id, 'agents': s.agents, 'kind': s.kind, 'title': s.title, 'url': none, 'active': false}) %}{% endif %}
+{% endfor %}
+{{ ruler(stops, id) }}
+{% endmacro %}
+
+{# ------------------------------------------------------------ readings
+   items: [{key, name, value, unit, sub (none ok), url, active}] ; three of them. value is already text. #}
+{% macro readings(items, label='Choose what to read') %}
+<nav class="readings" aria-label="{{ label }}">
+  {% for r in items %}
+  <a class="reading" href="{{ r.url }}" data-metric="{{ r.key }}"{% if r.active %} aria-current="true"{% endif %}>
+    <span class="r-num">{{ r.value }}{% if r.unit %}<span class="r-unit">{{ r.unit }}</span>{% endif %}</span>
+    <span class="r-name">{{ r.name }}</span>
+    <span class="r-sub">{{ r.sub if r.sub else '' }}</span>
+  </a>
+  {% endfor %}
+</nav>
+{% endmacro %}
+
+{# ------------------------------------------------------------ the scaling chart
+   g: {linear, ordinal} from pages.scaling_chart (stretchable geometry, see COMPONENTS.md). Options:
+   compact  small multiple: no ruler alignment, only `is_self` highlighted, end label is the value
+   multi    compare: every line ink, series told apart by dash style (s0 solid, s1 dashed, s2 dotted, s3 dash-dot)
+   end      'name' (series label) or 'value' (end value)
+   top      how many series carry a name label (board: 8)
+   at       the number of agents at the chosen load (or none): its dotted gridline is left out so it never shows through the
+            accent reading line
+   caption  text under the chart #}
+{% macro scale_chart(g, id, compact=false, multi=false, end='name', top=8, at=none, caption=none, x_labels=false, title=none) %}
+{% set c = g.linear %}
+{% set o = g.ordinal %}
+<figure class="sc{{ ' sc-compact' if compact }}{{ ' sc-multi' if multi }}" id="{{ id }}" data-metric="{{ c.metric }}" data-top="{{ top }}"{% if title %} aria-label="{{ title }}"{% endif %}>
+  <div class="sc-y" aria-hidden="true">{% for t in c.y_ticks %}<span class="sc-yt" style="top:{{ (t.y / c.height * 100)|round(2) }}%">{{ t.text }}</span>{% endfor %}</div>
+  <div class="sc-plot">
+    {% for geo, cls in ((c, 'lin'), (o, 'ord')) %}
+    <svg class="sc-svg {{ cls }}" viewBox="0 0 {{ geo.width }} {{ geo.height }}" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+      {% for t in geo.y_ticks %}<line class="grid{{ ' base' if loop.first and geo.domain.y_kind == 'linear' else '' }}" x1="0" x2="{{ geo.width }}" y1="{{ t.y }}" y2="{{ t.y }}"/>{% endfor %}
+      {% for t in geo.x_ticks %}<line class="grid gx{{ ' is-at' if at is not none and t.value == at }}" data-at="{{ t.value }}" x1="{{ t.x }}" x2="{{ t.x }}" y1="{{ geo.plot.top }}" y2="{{ geo.plot.bottom }}" stroke-dasharray="1 4"/>{% endfor %}
+      {% for s in geo.series|reverse %}
+      <g class="ser s{{ s.series }}{{ ' is-top' if s.series < top }}{{ ' is-lead' if loop.revindex0 == 0 }}{{ ' is-self' if s.is_self }}" data-run="{{ s.run_id }}"{% if cls == 'lin' %} data-name="{{ s.title }}" data-pts="{% for d in s.dots %}{{ d.at }}:{{ d.value }}{{ ' ' if not loop.last }}{% endfor %}"{% endif %}>
+        {% if s.d %}<path class="ln" d="{{ s.d }}"/><path class="hit" d="{{ s.d }}"/>{% endif %}
+        {% if s.dots %}<path class="pt" d="{% for d in s.dots %}M{{ d.x }} {{ d.y }}h0{% endfor %}"/>{% endif %}
+      </g>
+      {% endfor %}
+    </svg>
+    {% endfor %}
+  </div>
+  <div class="sc-lab">
+    {% for s in c.series if s.end %}
+      <span class="sc-end s{{ s.series }}{{ ' is-top' if s.series < top }}{{ ' is-lead' if loop.first }}{{ ' is-self' if s.is_self }}" data-run="{{ s.run_id }}" title="{{ s.title }}" style="top:{{ (s.end.y / c.height * 100)|round(2) }}%">{% if end == 'value' %}{{ s.end.value|shown(c.metric) }}{% elif end == 'index' %}{{ s.series + 1 }}{% else %}{{ s.label }}{% endif %}</span>
+    {% endfor %}
+  </div>
+  {% if x_labels %}<div class="sc-x" aria-hidden="true">{% for t in c.x_ticks %}<span class="sc-xt" style="left:{{ (t.x / c.width * 100)|round(2) }}%">{{ t.text }}</span>{% endfor %}</div>{% endif %}
+  {% if caption %}<figcaption class="sc-cap">{{ caption }}</figcaption>{% endif %}
+</figure>
+{% endmacro %}
+
+{# ------------------------------------------------------------ readout line for a chart (js/chart.js fills it)
+   It sits above the ruler, outside the reading line's reach. The hint is worded for the device: a mouse points, a finger taps. #}
+{% macro readout(id='chart-readout') %}
+<p class="sc-readout" id="{{ id }}"><span class="at-l hint"><span class="h-fine">Point at a line or a row to read its values.</span><span class="h-touch">Tap a line to read its values.</span></span></p>
+{% endmacro %}
+
+{# ------------------------------------------------------------ bar list (the chart's stand-in for long-prompt loads)
+   rows: board rows; key: metric key on row.metrics; lower_is_better for first token #}
+{% macro bar_list(rows, key, limit=10) %}
+{% set shown = rows[:limit] %}
+{% set vals = shown|map(attribute='metrics')|map(attribute=key)|select('number')|list %}
+{% set top_v = (vals|max) if vals else 1 %}
+<ol class="bars">
+  {% for r in shown %}
+  {% set v = r.metrics[key] %}
+  <li data-run="{{ r.id }}"{% if loop.first %} class="is-lead"{% endif %}>
+    <span class="bn"><a href="{{ r.url }}" title="{{ r.label }}">{{ r.short_label }}</a></span>
+    <span class="bv">{% if v is none %}{{ missing('not run') }}{% elif key == 'ttft_median_s' %}{{ ttft(v) }}{% else %}{{ v|metric(key) }}{% endif %}</span>
+    <span class="bt" aria-hidden="true"><i style="--w:{{ ((v / top_v) if v is not none and top_v else 0)|round(4) }}"></i></span>
+  </li>
+  {% endfor %}
+</ol>
+{% endmacro %}
+
+{# ------------------------------------------------------------ code block with a Copy button (js/site.js)
+   Without JS the button stays hidden and the text is still selectable. #}
+{% macro codebox(text, id, label=none) %}
+<figure class="codebox">
+  {% if label %}<figcaption class="codelabel">{{ label }}</figcaption>{% endif %}
+  <pre id="{{ id }}"><code>{{ text }}</code></pre>
+  <button class="tbtn" type="button" data-copy="#{{ id }}" hidden>Copy</button>
+</figure>
+{% endmacro %}
