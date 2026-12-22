@@ -1,4 +1,4 @@
-"""/results and /method are published text. Every word of the old pages must still be on the new ones, in the same
+"""/method is published text. Every word of the old pages must still be on the new ones, in the same
 order, and the pages must carry the structure the design asks for (anchors, a real table, no hidden columns)."""
 import html
 import json
@@ -12,7 +12,7 @@ SITE = Path(__file__).resolve().parent.parent / "site"
 
 # Old labels that were page furniture, not content: the one-word eyebrow above each heading. The nav, the page title
 # and the section headings carry the same words. Everything else must survive.
-DROPPED = {"results": {"Results"}, "method": {"Method", "The suite", "Metrics", "Checks"}}
+DROPPED = {"method": {"Method", "The suite", "Metrics", "Checks"}}
 
 
 def words(text):
@@ -38,10 +38,6 @@ def missing_words(old_nodes, page):
     return lost
 
 
-def old_results():
-    return [n for n in FIX["results"] if n not in DROPPED["results"]]
-
-
 # The one sentence of the old method page that is deliberately different now: it said "Plausible" once for two checks.
 # Each check has its own sentence; the words of the old one are all still there, in order, across the two.
 # A second reviewed change (2026-12-22): each metric has one name on every page, so the glossary uses the names the board,
@@ -62,21 +58,6 @@ def old_method(suite):
             continue
         out += rows if n == "@@SUITE_TABLE@@" else REWORDED.get(n, [n])
     return out
-
-
-def test_results_keep_every_word_of_the_old_page(client):
-    d = json.loads((SITE / "results.json").read_text(encoding="utf-8"))
-    if d["updated"] != "2026-12-19":
-        pytest.skip("results.json moved on from the data the fixture was taken from; the data tests still guard it")
-    page = client.get("/results").text
-    assert missing_words(old_results(), page) == []
-
-
-def test_results_check_catches_a_lost_word(client):
-    page = client.get("/results").text.replace("Saturated at the top.", "")
-    assert "Saturated" in missing_words(old_results(), page)
-    page = client.get("/results").text.replace("52 fresh synthetic tasks", "52 synthetic tasks")
-    assert "fresh" in missing_words(old_results(), page)
 
 
 def test_method_keeps_every_word_of_the_old_page(client):
@@ -103,23 +84,8 @@ def test_method_anchors_and_contents(client):
     assert "<script>" not in page.split("<main")[1]  # no inline script in the content (CSP)
 
 
-def test_results_structure(client):
-    d = json.loads((SITE / "results.json").read_text(encoding="utf-8"))
-    page = client.get("/results").text
-    assert page.count("<h1") == 1 and page.count("<table") == len(d["studies"])
-    for s in d["studies"]:
-        assert f'id="{s["id"]}"' in page
-    # every row of every study is a table row with its rank cell and a score cell for each column
-    for s in d["studies"]:
-        for r in s["rows"]:
-            assert html.escape(r["system"]) in page
-    assert "Saturated at the top." in page and 'class="notice"' in page
-    assert page.count('<th scope="col"') >= 4 * len(d["studies"])
-    assert "overflow-x" not in (SITE / "css" / "doc.css").read_text()  # no sideways scroll to reach a column
-
-
 def test_404_page(client):
     r = client.get("/no-such-page")
-    assert r.status_code == 404 and "Error 404" in r.text and 'href="/results"' in r.text and "noindex" in r.text
+    assert r.status_code == 404 and "Error 404" in r.text and 'href="/evaluations"' in r.text and "noindex" in r.text
     r = client.get("/api/no-such-thing")
     assert r.status_code == 404 and "text/html" not in r.headers["content-type"]

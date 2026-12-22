@@ -4,9 +4,9 @@ from dataclasses import dataclass
 
 from .config import Settings
 from .db import Database
+from .evals import EvalStore
 from .queries import Snapshot
 from .ratelimit import RateLimiter
-from .results import ResultsFile
 from .suite import Suite
 
 
@@ -17,7 +17,7 @@ class Context:
     suite: Suite
     snapshot: Snapshot
     limiter: RateLimiter
-    results: ResultsFile
+    evals: EvalStore
     ingest_lock: object = None   # asyncio.Lock, created inside the running loop
     ingest_waiting: int = 0
     bodies_reading: int = 0
@@ -33,6 +33,6 @@ def build_context(settings: Settings) -> Context:
     db = Database(settings.db_path)
     db.migrate()
     return Context(settings=settings, db=db, suite=Suite(settings), snapshot=Snapshot(db), limiter=RateLimiter(),
-                   results=ResultsFile(settings.site / "results.json"))
+                   evals=EvalStore(settings.site / "evaluations"))
 
 

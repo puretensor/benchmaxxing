@@ -11,7 +11,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from markupsafe import Markup, escape
 
-from . import __version__, charts, content, fmt, queries, scoring
+from . import __version__, charts, content, eval_charts, evals, fmt, queries, scoring
 from . import suite as su
 from .web import cached
 
@@ -20,10 +20,10 @@ router = APIRouter()
 THEME_FILE = "theme_inline.js"
 CHART_METRICS = ("agg_tps", "per_agent_tps", "ttft_median_s", "tok_per_joule")
 # The header menu, in order. The 404 page lists the same entries with the same names.
-NAV = [("Board", "/board", "board"), ("Results", "/results", "results"), ("Method", "/method", "method"),
+NAV = [("Speed board", "/board", "board"), ("Model evaluations", "/evaluations", "evaluations"), ("Method", "/method", "method"),
        ("Submit a run", "/submit", "submit"), ("GitHub", content.REPO_URL, "")]
 LEGACY = {"/index.html": "/", "/board.html": "/board", "/method.html": "/method", "/submit.html": "/submit",
-          "/results.html": "/results", "/run.html": "/board"}
+          "/results": "/evaluations", "/results.html": "/evaluations", "/run.html": "/board"}
 
 
 # ---------------------------------------------------------------- templates
@@ -95,7 +95,7 @@ def make_env(settings, assets):
                              undefined=jinja2.StrictUndefined, auto_reload=settings.dev, trim_blocks=True, lstrip_blocks=True)
     theme = (settings.templates / THEME_FILE).read_text(encoding="utf-8").strip()
     env.globals.update(asset=assets, theme_script=Markup(theme), site_url=settings.site_url, version=__version__,
-                       nav=NAV, qs=qs, scene_order=su.SCENE_ORDER, scene_short=su.SCENE_SHORT)
+                       nav=NAV, ev=eval_charts, qs=qs, scene_order=su.SCENE_ORDER, scene_short=su.SCENE_SHORT)
     env.filters.update(num=fmt.num, metric=lambda v, key: fmt.metric(key, v),
                        metric_unit=lambda v, key: fmt.metric_with_unit(key, v), ago=fmt.ago, date=fmt.date,
                        iso=fmt.iso, compact=charts.compact, shown=lambda v, key: fmt.short_value(key, v), gpu=fmt.gpu_display, flagcode=flag_code, nb=no_break, pct=lambda v, d=0: "–" if v is None else f"{v * 100:.{d}f}%")
@@ -360,18 +360,46 @@ def method(req: Request):
     return respond(req, "method.html", {"page": page, "view": queries.method_view(ctx.suite, ctx.settings), "capture": False})
 
 
-@router.api_route("/results", methods=["GET", "HEAD"], include_in_schema=False)
-def results(req: Request):
-    ctx = req.app.state.ctx
-    view, error = ctx.results.get()
-    page = page_meta(req, ctx, "Results \u00b7 Benchmaxxing",
-                     "PureTensor's published model benchmark results: task-level scores on our own work suites.",
-                     "/results", "results")
+def evals_or_503(req):
+    view, error = req.app.state.ctx.evals.get()
     if error:
-        resp = Response("Results are not available: %s\n" % error, status_code=503, media_type="text/plain; charset=utf-8")
+        resp = Response("Model evaluations are not available: %s\n" % error, status_code=503, media_type="text/plain; charset=utf-8")
         resp.headers["Cache-Control"] = "no-store"
-        return resp
-    return respond(req, "results.html", {"page": page, "view": view, "capture": False})
+        return None, resp
+    return view, None
+
+
+@router.api_route("/evaluations", methods=["GET", "HEAD"], include_in_schema=False)
+def evaluations(req: Request):
+    ctx = req.app.state.ctx
+    view, err = evals_or_503(req)
+    if err:
+        return err
+    page = page_meta(req, ctx, "Model evaluations \u00b7 Benchmaxxing",
+                     "PureTensor's own tests of whether language models get work right: task-level scores with intervals, paired tests and every attempt.",
+                     "/evaluations", "evaluations")
+    return respond(req, "eval_index.html", {"page": page, "view": view["index"], "capture": False})
+
+
+@router.api_route("/evaluations/{name}", methods=["GET", "HEAD"], include_in_schema=False)
+def evaluation(req: Request, name: str):
+    ctx = req.app.state.ctx
+    view, err = evals_or_503(req)
+    if err:
+        return err
+    sid, dot, ext = name.partition(".")
+    if sid not in view["studies"] or (dot and ext not in ("json", "csv")):
+        return not_found(req)
+    if ext == "json":
+        return cached(req, Response(view["raw"][sid], media_type="application/json"), ctx.settings.page_max_age)
+    if ext == "csv":
+        return cached(req, Response(view["csv"][sid].encode("utf-8"), media_type="text/csv; charset=utf-8"), ctx.settings.page_max_age,
+                      {"Content-Disposition": 'attachment; filename="%s.csv"' % sid})
+    study = view["studies"][sid]
+    cmp = evals.compare(study, param(req, "a", 80), param(req, "b", 80)) if study["compare"] else None
+    page = page_meta(req, ctx, study["title"], study["description"], study["path"], "evaluations")
+    page["og"]["type"] = "article"
+    return respond(req, "eval_study.html", {"page": page, "study": study, "cmp": cmp, "capture": False})
 
 
 def legacy(target):
