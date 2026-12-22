@@ -6,7 +6,7 @@ Pull requests are welcome for the tool, site and server. Keep `tool/bmx.py` a si
 aiohttp, and copy it to `site/bmx.py` when you change it. Anything that changes prompts, scenes or scoring changes what
 a run means, so open an issue first: those land as a new suite version, never as an edit to `bmx-suite-1`.
 
-The tables in `site/results.html` are baked from `site/results.json`. Edit the JSON, then run
-`python3 tool/build_results.py` and commit both.
+The tables on `/results` are rendered by the server from `site/results.json` (through `server/benchmaxxing/results.py`).
+Edit the JSON, then run `python -m pytest` (`tests/test_results.py` refuses inconsistent data) before you commit.
 
 Security problems: please use GitHub's private vulnerability reporting (Security tab) rather than a public issue.

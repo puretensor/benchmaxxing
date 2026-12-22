@@ -1,0 +1,111 @@
+/* Submit: three numbered steps, a live command builder, then the notes for a clean run. */
+@layer pages{
+  .steps{margin-top:clamp(28px,4vw,48px)}
+  .step{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));column-gap:24px;border-top:1px solid var(--rule);padding:22px 0 clamp(40px,5vw,64px)}
+  .s-head{grid-column:1/5;display:flex;align-items:baseline;gap:18px;align-self:start;position:sticky;top:20px}
+  .s-n{font-size:clamp(2.5rem,4.4vw,3.75rem);font-weight:200;line-height:1;letter-spacing:-.04em;color:var(--ink2);min-width:.9em}
+  .s-head h2{font-size:clamp(1.375rem,2vw,1.75rem)}
+  .s-body{grid-column:5/13;max-width:760px;min-width:0}
+  .s-text{color:var(--ink2);max-width:62ch;margin-bottom:22px}
+  .s-body .codebox{margin-top:0}
+  /* a command is read left to right: it scrolls rather than breaking inside a quoted value or leaving --submit alone */
+  .b-out .codebox pre,.alts .codebox pre{white-space:pre;overflow-wrap:normal;overflow-x:auto}
+  .s-body .codebox+.codebox{margin-top:22px}
+
+  /* the key form */
+  .key-form{display:grid;gap:18px}
+  .kf-fields .field,.hw-grid .field{align-content:start}
+  .kf-fields{display:grid;align-items:start;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px}
+  .field .hint.bad,.kf-msg.bad{color:var(--accent-ink);font-weight:560}
+  .field input[aria-invalid]{border-bottom:2px solid var(--accent)}
+  .kf-act{display:flex;align-items:center;gap:10px 20px;flex-wrap:wrap}
+  .kf-msg{font-size:.9375rem;color:var(--ink2);min-height:1.5em;margin:0}
+  .kf-msg:empty{display:none}
+  .btn[disabled]{opacity:.55;cursor:progress}
+  .key-form input[readonly]{border-bottom-style:dotted;color:var(--ink2)}
+
+  .key-out{margin-top:4px;padding:18px 0 4px;border-top:1px solid var(--rule);outline:none}
+  .ko-h{font-size:.9375rem;color:var(--ink2);margin-bottom:8px}
+  .ko-h b{color:var(--ink);font-weight:650}
+  .key-out .codebox{border-top-width:3px}
+  .key-out .codebox pre{font-size:.9375rem;padding-top:18px;padding-bottom:18px;word-break:break-all}
+  .ko-w{margin-top:12px;font-size:.9375rem;color:var(--ink);max-width:56ch}
+
+  .curl{margin-top:30px}
+  .curl-t{font-size:var(--fs-s);color:var(--ink2);margin-bottom:8px;max-width:64ch}
+  .curl .note{margin-top:8px}
+  .curl-nojs{display:none}
+  html:not(.js) .curl-nojs{display:inline;color:var(--ink);font-weight:560}
+  html:not(.js) .curl-js{display:none}
+
+  /* the builder */
+  .b-form{display:grid;gap:26px}
+  .b-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:20px 28px}
+  .f-base{grid-column:1/4}.f-model{grid-column:4/7}
+  .f-quant{grid-column:1/3}.f-engine{grid-column:3/5}
+  .f-cmd{grid-column:1/-1}
+  .b-grid .field{align-content:start}
+  .field .hint{min-height:1.4em;line-height:1.4;margin-top:2px}
+  fieldset{border:0;margin:0;padding:0;min-width:0}
+  legend{padding:0;float:left;width:100%;font-size:var(--fs-s);font-weight:500;color:var(--ink2);margin-bottom:6px}
+  legend+*{clear:both}
+  fieldset .hint{font-size:var(--fs-xs);color:var(--mute);line-height:1.4}
+  .b-scenes{border-top:1px solid var(--line);padding-top:18px}
+  .sc-groups{display:flex;flex-wrap:wrap;gap:6px 44px;margin-bottom:6px}
+  .sc-grp{min-width:0}
+  .sc-gl{display:block;font-size:var(--fs-xs);color:var(--mute);margin-bottom:0}
+  .sc-row{display:flex;flex-wrap:wrap;gap:0 20px}
+  .b-scenes .check{min-height:44px}
+  .b-hw{border-top:1px solid var(--line);padding-top:18px}
+  .b-hw>.hint{max-width:60ch;margin-bottom:10px}
+  .hw-grid{display:grid;align-items:start;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:0 28px}
+  .apply{justify-self:start}
+  .js .apply{display:none}
+  html:not(.js) .apply{display:inline-flex}
+
+  .b-out{margin-top:30px}
+  .b-out .codebox pre{font-size:.875rem}
+  .b-warn{font-size:var(--fs-s);color:var(--ink2);margin-top:10px;min-height:0}
+  .b-warn:empty{display:none}
+  .b-warn.on{color:var(--ink);font-weight:500}
+  html:not(.js) .b-warn{display:none}
+
+  .alt-h{margin:46px 0 14px;font-size:1.0625rem}
+  .alts .codebox+.codebox{margin-top:26px}
+  .watch{margin-top:46px;padding-top:20px;border-top:1px solid var(--line)}
+  .watch h3{margin-bottom:6px}
+  .watch p{color:var(--ink2);max-width:62ch}
+
+  /* what makes a clean run */
+  .clean{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));column-gap:24px;border-top:1px solid var(--rule);padding-top:22px;margin-top:0}
+  .clean h2{grid-column:1/5}
+  .clean-body{grid-column:5/13;max-width:760px}
+  .notes>div{display:grid;grid-template-columns:minmax(9rem,12rem) minmax(0,1fr);gap:4px 24px;padding:14px 0;border-bottom:1px solid var(--line)}
+  .notes>div:first-child{padding-top:0}
+  .notes dt{font-weight:620;line-height:1.35}
+  .notes dd{color:var(--ink2);overflow-wrap:anywhere}
+  .notes code{font-size:.8125rem;color:var(--ink);overflow-wrap:anywhere}
+  .stuck{margin-top:22px;color:var(--ink2)}
+
+  @media (max-width:1099px){
+    .step,.clean{column-gap:20px}
+    .s-head,.clean h2{grid-column:1/-1}
+    .s-head{position:static;margin-bottom:14px}
+    .s-body,.clean-body{grid-column:1/-1;max-width:none}
+    .clean h2{margin-bottom:14px}
+  }
+  @media (max-width:719px){
+    .kf-fields{grid-template-columns:minmax(0,1fr);row-gap:20px}
+    .b-grid{grid-template-columns:minmax(0,1fr)}
+    .f-base,.f-model,.f-quant,.f-engine,.f-cmd{grid-column:1/-1}
+    .hw-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);row-gap:18px}
+    .hw-grid .field:first-child{grid-column:1/-1}
+    .notes>div{grid-template-columns:minmax(0,1fr);gap:2px}
+    .step{padding-bottom:40px}
+    .btn{min-height:48px}
+    .kf-act .btn{width:100%}
+  }
+}
+@layer pages{
+  .s-body .codebox figcaption{padding-top:10px}
+}

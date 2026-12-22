@@ -1,0 +1,290 @@
+{# One run: /run/<id> and /run/<id>?scene=. The load control (ruler and readings) decides what the page answers for; js/run.js swaps
+   the regions marked data-morph in place when it changes, so what you see after a click is what a reload would show.
+   Capture mode (?capture=1&scene=c64) renders the replay alone and run.js exposes window.REPLAY through it. #}
+{% extends "base.html" %}
+{% from "_macros.html" import run_ruler, readings, scale_chart, codebox, ordinal, ttft, missing %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ asset('css/run.css') }}">
+<link rel="stylesheet" href="{{ asset('css/replay.css') }}">
+<link rel="modulepreload" href="{{ asset('js/replay.js') }}">
+{% endblock %}
+
+{% block main %}
+{% set r = view.run %}
+{% set rp = view.replay %}
+{% set sels = view.scenes|selectattr('selected')|list %}
+{% set sel = sels[0] if sels else none %}
+{% set ck = view.checks %}
+
+{% if capture %}
+<div id="replay" data-run="{{ rp.run_id }}" data-scene="{{ rp.scene }}" data-agents="{{ rp.agents }}" data-scenes="{{ view.scenes|map(attribute='id')|join(',') }}" data-trace="{{ rp.trace_url }}" data-label="{{ r.label }}" data-module="{{ asset('js/replay.js') }}"><a href="{{ r.url }}">{{ r.label }}</a></div>
+{% else %}
+
+{% macro tps(v) %}{% if v is none %}–{% else %}{{ v|num(0 if v >= 100 else 1) }}{% endif %}{% endmacro %}
+{% macro n_(v) %}{% if v is none %}–{% else %}{{ v|num }}{% endif %}{% endmacro %}
+{% macro glyph(ok) -%}
+{%- if ok -%}<svg class="gl" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 8.6 6.4 12 13 4.4"/></svg>
+{%- else -%}<svg class="gl" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 4l8 8M12 4l-8 8"/></svg>{%- endif -%}
+{%- endmacro %}
+{% macro load_words(s) %}{% if s.id == 'ctx128k' %}one agent reading 125K tokens{% elif s.id == 'ctx32k' %}16 agents reading 32K tokens each{% elif s.agents == 1 %}one agent{% else %}{{ s.agents }} agents at once{% endif %}{% endmacro %}
+
+{% set byid = {} %}{% for s in view.scenes %}{% set _ = byid.update({s.id: s}) %}{% endfor %}
+{# what failed, in words, from the matrix: [(scene id, check label, detail, cell id)] #}
+{% set fails = [] %}
+{% for row in ck.rows %}{% set ri = loop.index %}{% for sid in ck.scenes %}{% set c = row.cells[sid] %}{% if c and not c.ok %}{% set _ = fails.append({'sid': sid, 'row': row, 'c': c, 'id': 'chk-' ~ ri ~ '-' ~ sid}) %}{% endif %}{% endfor %}{% endfor %}
+{% set flagged = r.status != 'verified' or ck.failed > 0 %}
+{% set long_notes = r.notes and r.notes|length > 600 %}
+
+<div class="wrap rn">
+
+  <div class="rn-head">
+    <nav class="crumb" aria-label="Breadcrumb"><a href="/board">Board</a> / <span aria-current="page">run {{ r.id }}</span></nav>
+    <h1 class="rn-h1"><b>{{ r.model_name }}</b>{% if r.quant %} <span class="q">{{ r.quant }}</span>{% endif %}</h1>
+    <p class="rn-sub">
+      <span class="hw" title="{{ r.hardware_full }}">{{ r.hardware_text }}</span>
+      <span class="rest">{% if r.engine %}<span>{{ r.engine }}{% if r.engine_version %} {{ r.engine_version }}{% endif %}</span><span class="sep" aria-hidden="true"> · </span>{% endif %}<span>{{ r.handle }}{% if r.verified_org %} ({{ r.verified_org }}){% endif %}</span><span class="sep" aria-hidden="true"> · </span><time datetime="{{ r.created_iso }}">{{ r.created_date }}</time></span>
+    </p>
+    <div class="rn-side">
+      <p class="rn-status{{ ' is-flagged' if flagged }}">
+        {% if ck.total == 0 %}<span>No check results recorded.</span>
+        {% elif flagged %}<a href="#flag-h">Flagged: {{ ck.failed }} of {{ ck.total }} checks failed</a>
+        {% else %}<a href="#checks">Verified: {{ ck.passed }} of {{ ck.total }} checks passed</a>{% endif %}
+        {% if r.flags %}<span class="muted"> · reported {{ r.flags }} {{ 'time' if r.flags == 1 else 'times' }}</span>{% endif %}
+      </p>
+      <p class="acts">
+        <a class="act" href="{{ view.compare_url }}">Compare with other runs</a>
+        <a class="act" href="{{ view.downloads.bundle }}" download="{{ view.downloads.bundle_name }}">Download the bundle</a>
+      </p>
+    </div>
+  </div>
+
+  {% if flagged %}
+  <section class="rn-flag" aria-labelledby="flag-h">
+    <h2 id="flag-h">{{ ck.failed }} {{ 'check' if ck.failed == 1 else 'checks' }} failed</h2>
+    <div>
+      <p class="rn-flag-note">A flagged run still lists. Read the numbers at the loads below with the failed check in mind.</p>
+      {% if fails %}
+      <ul class="rn-fails">
+        {% for f in fails %}
+        <li{% if sel and f.sid == sel.id %} class="is-here"{% endif %}><a href="#{{ f.id }}" data-cell="{{ f.id }}"><b>{{ f.row.label }}</b> with {{ load_words(byid[f.sid]) }}{% if sel and f.sid == sel.id %} <em class="here">the load shown</em>{% endif %}</a><span>{{ f.c.detail or 'no detail recorded' }}</span></li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="rn-flag-note">This run's status is flagged, but no single check is recorded as failed.</p>
+      {% endif %}
+    </div>
+  </section>
+  {% endif %}
+
+  <div id="run-top" data-morph>
+    {% if sel %}
+    {% set rk = sel.rank %}
+    {% set m = sel.metrics %}
+    {% set t = m.ttft_median_s %}
+    {% set p90 = m.ttft_p90_s %}
+    <section class="rn-answer" aria-labelledby="verdict-h">
+      <h2 class="rn-verdict" id="verdict-h">With {{ load_words(sel) }}, this run {% if rk.rank is none %}has no total for this load.{% else %}{{ 'ties for' if rk.tied else 'ranks' }} <b>{{ ordinal(rk.rank) }} of {{ rk.of }} {{ 'run' if rk.of == 1 else 'runs' }}</b>{% if sel.failed_checks %}, flagged{% endif %}.{% endif %}</h2>
+      <p class="rn-where">
+        {% if rk.on_board %}<span>{{ ordinal(rk.board_rank) }} of {{ rk.board_of }} {{ 'setup' if rk.board_of == 1 else 'setups' }} on the board.</span>
+        {% elif view.setup_best %}<span>It is not the best run of its setup at this load.</span> <a class="act" href="{{ view.setup_best.url }}">Open the best one, {{ tps(view.setup_best.value) }} tok/s</a>
+        {% else %}<span>Ranked by total tokens per second.</span>{% endif %}
+        <a class="act" href="{{ view.board_url }}">See the board at this load</a>
+      </p>
+    </section>
+
+    {{ readings([
+      {'key': 'agg_tps', 'name': 'in total, all agents', 'value': tps(m.agg_tps), 'unit': 'tok/s' if m.agg_tps is not none else '', 'sub': none, 'url': '#c-agg', 'active': true},
+      {'key': 'per_agent_tps', 'name': 'for each agent', 'value': tps(m.per_agent_tps), 'unit': 'tok/s' if m.per_agent_tps is not none else '', 'sub': none, 'url': '#c-per', 'active': false},
+      {'key': 'ttft', 'name': 'to the first token', 'value': ((t * 1000)|round|int|num if t < 1 else t|num(1 if t >= 10 else 2)) if t is not none else '–', 'unit': ('ms' if t < 1 else 's') if t is not none else '', 'sub': ('90% within ' ~ ttft(p90)) if p90 is not none else none, 'url': '#c-ttft', 'active': false}
+    ], 'The three readings at this load') }}
+    {% set more = {'peak_prefill_tps': 'Input read', 'tok_per_joule': 'Per joule', 'avg_power_w': 'GPU power', 'wall_s': 'Wall time', 'generated': 'Tokens written'} %}
+    <dl class="rn-detail" aria-label="More figures at this load">{% for h in view.headline if h.key in more and h.value is not none %}<div><dt>{{ more[h.key] }}</dt><dd>{{ h.text_with_unit }}</dd></div>{% endfor %}</dl>
+    {% endif %}
+
+    <div class="rn-ruler">
+      {{ run_ruler(view) }}
+    </div>
+
+    {% set at = ((sel.agents - 1) / 63)|round(4) if sel and sel.kind == 'agents' else 1 %}
+    <section class="rn-curves" aria-labelledby="curves-h">
+      <h2 class="sr" id="curves-h">This run against others on the board</h2>
+      <div class="cv-grid" data-kind="{{ sel.kind if sel else 'agents' }}">
+        <div class="cv" style="--at-n:{{ at }}">
+          <h3>Total, tok/s</h3>
+          {{ scale_chart(sc.agg_tps, 'c-agg', compact=true, end='value', at=at_agents, x_labels=true, title='Total tokens per second against agents') }}
+        </div>
+        <div class="cv" style="--at-n:{{ at }}">
+          <h3>Each agent, tok/s</h3>
+          {{ scale_chart(sc.per_agent_tps, 'c-per', compact=true, end='value', at=at_agents, x_labels=true, title='Tokens per second for each agent against agents, log scale') }}
+        </div>
+        <div class="cv" style="--at-n:{{ at }}">
+          <h3>First token</h3>
+          {{ scale_chart(sc.ttft_median_s, 'c-ttft', compact=true, end='value', at=at_agents, x_labels=true, title='Median seconds to the first token against agents, log scale') }}
+        </div>
+      </div>
+      <p class="sc-cap rn-cap">Agents at once along the bottom. This run is the heavy line; the lighter lines are up to {{ view.neighbours|length }} other {{ 'run' if view.neighbours|length == 1 else 'runs' }} ranked nearest on the board{% if sel and sel.kind == 'agents' %}, and the orange line marks this load{% endif %}. Each agent and first token are on a log scale. A line breaks where a load was not run.{% if sel and sel.kind == 'context' %} The long-prompt loads are single points and are not on these curves; their numbers are in the table below.{% endif %}</p>
+    </section>
+  </div>
+
+  <section class="block rn-replay" aria-labelledby="replay-h">
+    <h2 id="replay-h">Replay</h2>
+    <p class="rp-sub" id="replay-cap" data-morph>Every agent in this run at {{ load_words(sel) if sel else 'this load' }}, at the speed it ran. Drag along the graph to jump to any moment.</p>
+    <div id="replay" data-run="{{ rp.run_id }}" data-scene="{{ rp.scene }}" data-agents="{{ rp.agents }}" data-scenes="{{ view.scenes|map(attribute='id')|join(',') }}" data-trace="{{ rp.trace_url }}" data-label="{{ r.label }}" data-module="{{ asset('js/replay.js') }}">The replay needs JavaScript. <a href="{{ rp.trace_url }}">Download the trace for this load as JSON</a>.</div>
+  </section>
+
+  <section class="block rn-loads" id="loads" aria-labelledby="loads-h">
+    <h2 id="loads-h">Every load</h2>
+    <div id="run-loads" data-morph>
+    {% set have = {} %}{% set miss = {} %}
+    {% for s in view.scenes %}{% set _ = have.update({s.id: s}) %}{% endfor %}
+    {% for s in view.missing_scenes %}{% set _ = miss.update({s.id: s}) %}{% endfor %}
+    <div class="table-wrap">
+      <table class="tbl rn-tbl">
+        <thead>
+          <tr>
+            <th scope="col">Load</th><th scope="col">Rank by total</th><th scope="col" class="num">Total tok/s</th><th scope="col" class="num">Each agent tok/s</th><th scope="col" class="num">First token</th><th scope="col" class="num">90% within</th><th scope="col" class="num">Input read tok/s</th><th scope="col" class="num">Prompt tokens</th><th scope="col" class="num">Written</th><th scope="col" class="num">Wall time</th><th scope="col" class="num">Power</th><th scope="col" class="num">Per joule tok/J</th><th scope="col">Checks</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for sid in scene_order %}
+          {% if sid in have %}
+          {% set s = have[sid] %}{% set x = s.metrics %}
+          <tr{% if s.selected %} class="is-current" aria-current="true"{% endif %} data-url="{{ s.url }}" data-scene="{{ s.id }}">
+            <th scope="row" data-l="Load"><a href="{{ s.url }}">{{ s.title }}</a>{% if s.failed_checks %}<span class="rn-tag">{{ s.failed_checks }} failed</span>{% endif %}</th>
+            <td data-l="Rank by total">{% if s.rank.rank is none %}{{ missing('no total') }}{% else %}{{ ordinal(s.rank.rank) }} of {{ s.rank.of }}{% endif %}</td>
+            <td class="num" data-l="Total tok/s">{{ tps(x.agg_tps) }}</td>
+            <td class="num" data-l="Each agent tok/s">{{ tps(x.per_agent_tps) }}</td>
+            <td class="num" data-l="First token">{{ ttft(x.ttft_median_s) }}</td>
+            <td class="num" data-l="90% within">{{ ttft(x.ttft_p90_s) }}</td>
+            <td class="num" data-l="Input read tok/s">{{ n_(x.peak_prefill_tps) }}</td>
+            <td class="num" data-l="Prompt tokens">{{ n_(x.prompt_tokens) }}</td>
+            <td class="num" data-l="Written">{{ n_(x.generated) }}</td>
+            <td class="num" data-l="Wall time">{% if x.wall_s is none %}–{% else %}{{ x.wall_s|num(1) }} s{% endif %}</td>
+            <td class="num" data-l="Power">{% if x.avg_power_w is none %}–{% else %}{{ x.avg_power_w|num }} W{% endif %}</td>
+            <td class="num" data-l="Per joule tok/J">{% if x.tok_per_joule is none %}–{% else %}{{ x.tok_per_joule|num(2) }}{% endif %}</td>
+            <td data-l="Checks">{% if s.failed_checks %}<b class="rn-bad">{{ s.failed_checks }} failed</b>{% elif s.status != 'verified' %}<b class="rn-bad">Flagged</b>{% else %}Passed{% endif %}</td>
+          </tr>
+          {% elif sid in miss %}
+          <tr class="is-missing"><th scope="row" data-l="Load">{{ miss[sid].title }}</th><td colspan="12" class="gap">Not run</td></tr>
+          {% endif %}
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    </div>
+    <p class="note">A dash means there is no result for that load, or the figure does not apply. Loads are never filled in between.</p>
+  </section>
+
+  <section class="block rn-setup" aria-labelledby="setup-h">
+    <h2 id="setup-h">Setup</h2>
+    <div class="rn-setup-grid">
+      <div class="rn-cmds">
+        {% if r.server_command %}{{ codebox(r.server_command, 'cmd-server', label='Command that started the server') }}{% endif %}
+        {{ codebox(r.reproduce_command, 'cmd-repro', label='A command that approximates this run, for your own server') }}
+        {% if r.notes %}
+        <div class="rn-notes">
+          {% if long_notes %}
+          <details><summary>Notes from the submitter <span class="muted">({{ r.notes|length|num }} characters)</span></summary><p>{{ r.notes }}</p></details>
+          {% else %}
+          <h3>Notes from the submitter</h3>
+          <p>{{ r.notes }}</p>
+          {% endif %}
+        </div>
+        {% endif %}
+      </div>
+      {% set sysx = r.system or {} %}
+      {% set g = sysx.get('gpus') or [] %}
+      {% set g0 = g[0] if g else none %}
+      {% set same = g0 and (g|selectattr('name', 'equalto', g0.get('name'))|list|length == g|length) %}
+      {% set gpu_text %}{% if not g %}{% elif same %}{{ g|length }}× {{ g0.get('name') or 'GPU' }}{% if g0.get('vram_gb') %}, {{ g0.get('vram_gb')|round|int }} GB each{% endif %}{% if g0.get('power_limit_w') %}, {{ g0.get('power_limit_w')|round|int }} W limit{% endif %}{% else %}{% for x in g %}{{ x.get('name') or 'GPU' }}{% if x.get('vram_gb') %}, {{ x.get('vram_gb')|round|int }} GB{% endif %}{{ '; ' if not loop.last }}{% endfor %}{% endif %}{% endset %}
+      {% set mdl = r.model or {} %}
+      <dl class="facts rn-facts">
+        {% for k, v in [
+          ('Model', mdl.get('hf_id') or r.hf_id),
+          ('Served as', mdl.get('served_name')),
+          ('Weights', mdl.get('quant') or r.quant),
+          ('Revision', mdl.get('revision')),
+          ('Engine', (((r.engine or '') ~ ' ' ~ (r.engine_version or ''))|trim) or none),
+          ('GPUs', gpu_text|trim or none),
+          ('CPU', sysx.get('cpu')),
+          ('Memory', (sysx.get('ram_gb')|round|int|string ~ ' GB') if sysx.get('ram_gb') else none),
+          ('System', sysx.get('os')),
+          ('Driver', sysx.get('driver')),
+          ('Power', sysx.get('power_source')),
+          ('Power readings', 'Taken on the GPU host' if r.gpu_local else none),
+          ('Tool', (r.tool.get('name') ~ ' ' ~ (r.tool.get('version') or '')) if r.tool and r.tool.get('name') else none),
+          ('Submitted by', r.handle ~ ((' (' ~ r.verified_org ~ ')') if r.verified_org else '')),
+          ('Run', r.id)] %}
+        {% if v %}<div><dt>{{ k }}</dt><dd>{{ v }}</dd></div>{% endif %}
+        {% endfor %}
+        {% if not g %}<div><dt>GPUs</dt><dd class="muted">Not recorded{% if r.hardware %}. The submitter gave: {{ r.hardware }}{% endif %}</dd></div>{% endif %}
+      </dl>
+    </div>
+  </section>
+
+  <section class="block rn-checks" id="checks" aria-labelledby="checks-h">
+    <h2 id="checks-h">Checks</h2>
+    {% if ck.total == 0 %}
+    <p class="rn-lede">No check results are recorded for this run.</p>
+    {% else %}
+    <p class="rn-lede"><b>{{ ck.passed }} of {{ ck.total }}</b> checks passed. {% if flagged %}The failed ones are filled in below and listed at the top of the page.{% else %}Each load is checked on its own; a cell shows whether it passed.{% endif %} <a href="/method#checks">What each check means</a></p>
+
+
+    <div class="table-wrap mx-wrap">
+      <table class="mx" id="mx" data-cur="{{ sel.id if sel else '' }}">
+        <caption class="sr">Checks by load. Columns are the loads: the number of agents at once, then the long-prompt loads. A tick means passed, a cross means failed, a dash means the check does not apply.</caption>
+        <thead>
+          <tr><th scope="col" class="mx-c0"><span class="muted">Load</span></th>{% for sid in ck.scenes %}<th scope="col" data-s="{{ sid }}"><span class="mx-l">{{ scene_short[sid] }}</span></th>{% endfor %}</tr>
+        </thead>
+        <tbody>
+          {% for row in ck.rows %}
+          {% set ri = loop.index %}
+          <tr>
+            <th scope="row" data-t="{{ row.text or '' }}">{{ row.label }}</th>
+            {% for sid in ck.scenes %}
+            {% set c = row.cells[sid] %}
+            <td data-s="{{ sid }}">
+              {% if c %}<span class="g {{ 'ok' if c.ok else 'bad' }}" id="chk-{{ ri }}-{{ sid }}" data-ok="{{ 1 if c.ok else 0 }}" data-d="{{ c.detail }}" data-row="{{ row.label }}" data-load="{{ load_words(byid[sid]) }}">{{ glyph(c.ok) }}<span class="sr">{{ row.label }}, {{ load_words(byid[sid]) }}: {{ 'passed' if c.ok else 'failed' }}. {{ c.detail }}</span></span>
+              {% else %}<span class="none" aria-hidden="true">–</span><span class="sr">{{ row.label }}, {{ load_words(byid[sid]) }}: does not apply</span>{% endif %}
+            </td>
+            {% endfor %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="mx-detail" id="mx-detail" role="status"><span class="mx-hint">Select a cell to see what was measured.</span></p>
+    {% if view.missing_scenes %}<p class="note">Not run, so not checked: {% for s in view.missing_scenes %}{{ scene_short[s.id] }}{{ ', ' if not loop.last }}{% endfor %}.</p>{% endif %}
+
+    <details class="mx-all">
+      <summary>All {{ ck.total }} checks as a list</summary>
+      <div class="table-wrap">
+      <table class="tbl rn-list">
+        <thead><tr><th scope="col">Check</th><th scope="col">Result</th><th scope="col">Measured</th></tr></thead>
+        <tbody>
+          {% for row in ck.rows %}{% for sid in ck.scenes %}{% set c = row.cells[sid] %}{% if c %}
+          <tr><th scope="row">{{ c.name }}</th><td>{% if c.ok %}Passed{% else %}<b class="rn-bad">Failed</b>{% endif %}</td><td>{{ c.detail or '–' }}</td></tr>
+          {% endif %}{% endfor %}{% if row.scene_less %}<tr><th scope="row">{{ row.key }}</th><td>{% if row.scene_less.ok %}Passed{% else %}<b class="rn-bad">Failed</b>{% endif %}</td><td>{{ row.scene_less.detail or '–' }}</td></tr>{% endif %}{% endfor %}
+        </tbody>
+      </table>
+      </div>
+    </details>
+    {% endif %}
+  </section>
+
+  <p class="acts rn-end">
+    <a class="act" href="{{ view.compare_url }}">Compare with other runs</a>
+    <a class="act" href="{{ view.downloads.bundle }}" download="{{ view.downloads.bundle_name }}">Download the bundle</a>
+    <a class="act" href="{{ view.downloads.json }}">Run data as JSON</a>
+    <a class="act" href="{{ view.board_url }}">Back to the board</a>
+  </p>
+
+  <p class="sr" id="run-live" role="status"></p>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script type="module" src="{{ asset('js/run.js') }}"></script>
+{% endblock %}

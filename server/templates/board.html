@@ -1,0 +1,232 @@
+{# The board: / (with the replay of the leader) and /board (without). One renderer: JS fetches this same URL and morphs
+   the regions marked data-morph, so what you see after a click is what a reload would show. #}
+{% extends "base.html" %}
+{% from "_macros.html" import ruler, readings, scale_chart, readout, bar_list, ttft, missing, ordinal %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ asset('css/board.css') }}">
+{% if replay %}<link rel="stylesheet" href="{{ asset('css/replay.css') }}">{% endif %}
+{% endblock %}
+
+{% block main %}
+{% set path = '/' if is_home else '/board' %}
+{% set sc = view.scene %}
+{% set f = view.filters %}
+{% set lead = view.rows[0] if view.rows else none %}
+{% set sk = view.sort.key %}
+{% set has_lead = lead is not none and lead.rank is not none %}
+{% set sort_metric = {'agg_tps': 'agg_tps', 'per_agent_tps': 'per_agent_tps', 'ttft': 'ttft_median_s', 'efficiency': 'tok_per_joule'} %}
+{% set active_n = (1 if f.q else 0) + (1 if f.model else 0) + (1 if f.gpu else 0) + (1 if f.engine else 0) + (1 if f.verified else 0) + (0 if f.best else 1) + (0 if sk == 'agg_tps' else 1) %}
+{% set filtered = f.q or f.model or f.gpu or f.engine or f.verified or not f.best %}
+
+{# The URL of this board with a different scene, sort or page size. Sort and chart metric travel together. #}
+{% macro burl(scene=none, sort=none, limit=none) -%}
+{%- set s = sort or sk -%}
+{%- set m = view.chart_metric.key if not sort else sort_metric[s] -%}
+{{ qs(path, scene=(scene or sc.id) if (scene or sc.id) != 'c64' else none, sort=s if s != 'agg_tps' else none, model=f.model, gpu=f.gpu, engine=f.engine, verified=f.verified, all=not f.best, q=f.q, m=m if m != sort_metric[s] else none, limit=limit) }}
+{%- endmacro %}
+
+{% macro engine_line(r) %}{{ r.engine or 'unnamed engine' }}{% if r.engine_version %} {{ r.engine_version }}{% endif %}{% endmacro %}
+{% macro flag_text(r) %}Flagged{% if r.failed_checks %}: {{ r.failed_checks }} {{ 'check' if r.failed_checks == 1 else 'checks' }} failed{% endif %}{% endmacro %}
+{% macro tps(v) %}{% if v is none %}–{% else %}{{ v|num(0 if v >= 100 else 1) }}{% endif %}{% endmacro %}
+
+{% if sc.id == 'ctx128k' %}{% set prefix = 'With one agent reading 125K tokens' %}
+{% elif sc.id == 'ctx32k' %}{% set prefix = 'With 16 agents reading 32K tokens each' %}
+{% elif sc.agents == 1 %}{% set prefix = 'With one agent' %}
+{% else %}{% set prefix = 'With ' ~ sc.agents ~ ' agents at once' %}{% endif %}
+
+<div class="wrap board" id="board" data-morph data-path="{{ path }}" data-scene="{{ sc.id }}" data-best="{{ 1 if f.best else 0 }}">
+
+  <section class="answer" aria-labelledby="answer-h">
+    <div class="intro">
+      {% if view.empty and filtered %}
+      <h1 class="h1" id="answer-h">No setup matches these filters.</h1>
+      <p class="where"><a class="act" href="{{ view.urls.reset }}">Clear filters</a></p>
+      {% elif view.empty and elsewhere %}
+      <h1 class="h1" id="answer-h">No run includes {{ sc.title|lower if sc.kind == 'context' else sc.agents ~ (' agent' if sc.agents == 1 else ' agents') }} yet.</h1>
+      <p class="where"><a class="act" href="{{ elsewhere.url }}">Show {{ elsewhere.shown.title|lower if elsewhere.shown.kind == 'context' else elsewhere.shown.agents ~ (' agent' if elsewhere.shown.agents == 1 else ' agents') }}</a></p>
+      {% elif view.empty %}
+      <h1 class="h1" id="answer-h">No run has been submitted yet.</h1>
+      <p class="where"><a class="act" href="/submit">Submit the first run</a></p>
+      {% else %}
+      <h1 class="h1" id="answer-h">{{ prefix }},
+        {% if not has_lead %}no setup has a result for this load.
+        {% elif sk == 'agg_tps' %}the fastest setup is <b>{{ lead.model_name }}</b>.
+        {% elif sk == 'per_agent_tps' %}each agent runs fastest on <b>{{ lead.model_name }}</b>.
+        {% elif sk == 'ttft' %}the first token comes soonest from <b>{{ lead.model_name }}</b>.
+        {% else %}<b>{{ lead.model_name }}</b> writes the most tokens per joule.{% endif %}</h1>
+      <p class="where">
+        {% if filtered %}<span>Of the {{ view.row_count }} {{ 'setup' if view.row_count == 1 else 'setups' }} shown.</span> {% endif %}
+        {% if has_lead %}<span title="{{ lead.hardware_full }}">{{ lead.hardware_text }}</span><span class="sep" aria-hidden="true"> · </span><span>{{ engine_line(lead) }}</span>{% if lead.quant %}<span class="sep" aria-hidden="true"> · </span><span>{{ lead.quant }}</span>{% endif %}<span class="sep" aria-hidden="true"> · </span><span>{{ lead.handle }}</span>
+        <a class="more" href="{{ lead.url }}">Open this run</a><a class="more" href="/submit">Submit your own run</a>{% endif %}
+      </p>
+      {% endif %}
+      {% if fallback %}<p class="note" id="board-note">No run includes {{ fallback.asked.title|lower if fallback.asked.kind == 'context' else fallback.asked.agents ~ ' agents' }} yet. Showing {{ fallback.shown.title|lower if fallback.shown.kind == 'context' else (fallback.shown.agents ~ ' agent' ~ ('' if fallback.shown.agents == 1 else 's') ~ ' at once') }}.</p>{% endif %}
+      {% if unknown_filters %}<p class="note" id="board-note">{% for u in unknown_filters %}No run has {{ {'model': 'the model', 'gpu': 'the GPU', 'engine': 'the engine'}[u.name] }} “{{ u.value }}”, so that filter is not applied.{{ ' ' if not loop.last }}{% endfor %}</p>{% endif %}
+      <p class="lede">Open speed tests of local LLM servers. Each run sends the same coding work to one server at 1, 8, 16, 32 and 64 agents at once, then on long prompts. An agent is one request running alongside the others; a setup is the best run of one model on one server and hardware.</p>
+    </div>
+
+    {% if not view.empty %}
+    {% set m = lead.metrics if lead else none %}
+    {% set t = m.ttft_median_s if m else none %}
+    {% set p90 = m.ttft_p90_s if m else none %}
+    {{ readings([
+      {'key': 'agg_tps', 'name': 'in total, all agents', 'value': tps(m.agg_tps) if m else '–', 'unit': 'tok/s' if m and m.agg_tps is not none else '', 'sub': none, 'url': burl(sort='agg_tps'), 'active': sk == 'agg_tps'},
+      {'key': 'per_agent_tps', 'name': 'for each agent', 'value': tps(m.per_agent_tps) if m else '–', 'unit': 'tok/s' if m and m.per_agent_tps is not none else '', 'sub': none, 'url': burl(sort='per_agent_tps'), 'active': sk == 'per_agent_tps'},
+      {'key': 'ttft', 'name': 'to the first token', 'value': ((t * 1000)|round|int|num if t < 1 else t|num(1 if t >= 10 else 2)) if t is not none else '–', 'unit': ('ms' if t < 1 else 's') if t is not none else '', 'sub': ('90% within ' ~ ttft(p90)) if p90 is not none else none, 'url': burl(sort='ttft'), 'active': sk == 'ttft'}
+    ], 'Choose what to read and rank by') }}
+    {% endif %}
+  </section>
+
+  {% set cm = view.chart_metric.key %}
+  {% if sc.kind == 'agents' %}
+    {% set cap = {
+      'agg_tps': 'Total tokens per second against agents at once, from zero.',
+      'per_agent_tps': 'Tokens per second for each agent against agents at once, on a log scale.',
+      'ttft_median_s': 'Median seconds to the first token against agents at once, on a log scale. Lower is better.',
+      'tok_per_joule': 'Tokens per joule against agents at once, from zero. Lines start later where power was not measured.'}[cm] %}
+    {% set caption = cap ~ ' One line per setup; a line breaks where a load was not run.' ~ (' The top ' ~ labelled ~ ' are named.' if view.rows|length > labelled else '') %}
+  {% else %}
+    {% set nb = [view.rows|length, 10]|min %}
+    {% set caption = sc.title ~ ' is one load, so there is no curve. Bars show ' ~ view.chart_metric.label|lower ~ ' for the ' ~ ('best ' ~ nb ~ ' setups' if nb > 1 else 'only setup') ~ '.' %}
+  {% endif %}
+  {% if not view.empty %}
+  <section class="instr" aria-labelledby="chart-h">
+    <h2 class="sr" id="chart-h">{% if sc.kind == 'agents' %}{{ view.chart_metric.label }} against agents{% else %}{{ view.chart_metric.label }} at {{ sc.title }}{% endif %}</h2>
+    {% if sc.kind == 'agents' %}{{ readout('chart-readout') }}{% endif %}
+    {% call ruler(view.scenes, 'ruler') %}
+      <div class="chart-area">
+      {% if sc.kind == 'agents' %}
+        {{ scale_chart(board_chart, 'chart', top=labelled, at=at_agents) }}
+      {% else %}
+        {{ bar_list(view.rows, cm) }}
+      {% endif %}
+      </div>
+    {% endcall %}
+    <p class="sc-cap">{{ caption }}</p>
+  </section>
+  {% endif %}
+
+  <section class="listing" aria-labelledby="list-h">
+    <div class="list-head">
+      <h2 id="list-h">Ranked at {{ sc.title }}</h2>
+      <p class="f-meta"><span class="f-count">{{ view.row_count }} {{ 'setup' if view.row_count == 1 else 'setups' }}{% if not f.best %} (all runs){% endif %}</span>{% if filtered and not view.empty %} <a class="f-clear" href="{{ view.urls.reset }}">Clear filters</a>{% endif %}</p>
+    </div>
+
+    <form class="filters" method="get" action="{{ path }}" data-filters>
+      <input type="hidden" name="scene" value="{{ sc.id }}">
+      <label class="field f-q"><span>Search</span><input type="search" name="q" value="{{ f.q }}" maxlength="100" autocomplete="off" placeholder="Model, GPU, engine, submitter"></label>
+      <details class="fdet" open>
+        <summary>Filter and sort{% if active_n %} <span class="fn">{{ active_n }} active</span>{% endif %}</summary>
+        <div class="fgrid">
+          <label class="field f-model"><span>Model</span>
+            <select name="model"><option value="">Any</option>{% for o in view.facets.model %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.value }} ({{ o.count }})</option>{% endfor %}</select></label>
+          <label class="field f-gpu"><span>GPU</span>
+            <select name="gpu"><option value="">Any</option>{% for o in view.facets.gpu %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.value|gpu }} ({{ o.count }})</option>{% endfor %}</select></label>
+          <label class="field f-engine"><span>Engine</span>
+            <select name="engine"><option value="">Any</option>{% for o in view.facets.engine %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.value }} ({{ o.count }})</option>{% endfor %}</select></label>
+          <label class="field f-sort"><span>Sort by</span>
+            <select name="sort">{% for o in view.sort.options %}<option value="{{ o.key }}"{% if o.active %} selected{% endif %}>{{ o.label }}</option>{% endfor %}</select></label>
+          <div class="f-checks">
+            <label class="check"><input type="checkbox" name="verified" value="1"{% if f.verified %} checked{% endif %}> Verified only</label>
+            <label class="check"><input type="checkbox" name="all" value="1"{% if not f.best %} checked{% endif %}> All runs</label>
+          </div>
+        </div>
+      </details>
+      <button class="btn apply" type="submit">Apply</button>
+    </form>
+
+    {% if not view.empty %}
+    {% set aggs = view.rows|map(attribute='metrics')|map(attribute='agg_tps')|select('number')|list %}
+    {% set best_agg = aggs|max if aggs else none %}
+    <div class="table-wrap">
+    <table class="board-t">
+      <caption class="sr">Setups ranked at {{ sc.title }} by {{ view.sort.label|lower }}</caption>
+      <thead>
+        <tr>
+          <th class="c-rank" scope="col"><span class="sr">Rank</span></th>
+          <th class="c-setup" scope="col">Setup</th>
+          {% for key, label, unit in (('agg_tps', 'Total', 'tok/s'), ('per_agent_tps', 'Each agent', 'tok/s'), ('ttft', 'First token', 'median'), ('efficiency', 'Per joule', 'tok/J')) %}
+          <th class="num c-m{{ ' c-eff' if key == 'efficiency' }}{{ ' is-sorted' if sk == key }}" scope="col"{% if sk == key %} aria-sort="{{ 'ascending' if key == 'ttft' else 'descending' }}"{% endif %}><a href="{{ burl(sort=key) }}">{{ label }}{% if sk == key %}<span aria-hidden="true" class="arr"> {{ '↑' if key == 'ttft' else '↓' }}</span>{% endif %}<span class="u">{{ unit }}</span></a></th>
+          {% endfor %}
+          <th class="c-loads" scope="col"><span class="lh-t">Rank at each load</span><span class="lh" aria-hidden="true">{% for s in view.scenes %}<span>{{ scene_short[s.id].replace(' x', ' ×') if s.kind == 'agents' else ('32K' if s.id == 'ctx32k' else '125K') }}</span>{% endfor %}</span></th>
+          <th class="c-pick" scope="col"><span class="sr">Compare</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in view.rows[:limit] %}
+        {% set mt = r.metrics %}
+        <tr data-run="{{ r.id }}" data-url="{{ r.url }}" data-setup="{{ r.setup }}" data-name="{{ r.short_label }}">
+          <td class="c-rank"><span class="rk-n">{% if r.rank is none %}–<span class="sr"> no result at this load</span>{% else %}{{ r.rank }}{% if r.tied %}<span class="eq" title="Tied">=</span><span class="sr"> (tied)</span>{% endif %}{% endif %}</span></td>
+          <th class="c-setup" scope="row">
+            <span class="l1"><a class="name" href="{{ r.url }}">{{ r.model_name }}</a>{% if r.flagged %}<span class="flag">{{ flag_text(r) }}</span>{% endif %}</span>
+            <span class="meta"><span class="hw" title="{{ r.hardware_full }}">{{ r.hardware_text }}</span><span class="en"><span class="e">{{ r.engine or 'unnamed engine' }}</span>{% if r.engine_version %} <span class="ver" title="{{ r.engine_version }}">{{ r.engine_version }}</span>{% endif %}</span>{% if r.quant %}<span class="q">{{ r.quant }}</span>{% endif %}<span class="who">{{ r.handle }}</span></span>
+          </th>
+          <td class="num c-m{{ ' is-sorted' if sk == 'agg_tps' }}" data-l="Total">
+            <b>{{ tps(mt.agg_tps) if mt.agg_tps is not none else missing('not run' if sc.id not in r.scenes_present else 'not measured') }}</b>
+            <i class="sub">{% if mt.agg_tps is not none and best_agg and mt.agg_tps < best_agg %}−{{ ((1 - mt.agg_tps / best_agg) * 100)|round(1) }}%<span class="sr"> behind the best</span>{% else %}&nbsp;{% endif %}</i>
+          </td>
+          <td class="num c-m{{ ' is-sorted' if sk == 'per_agent_tps' }}" data-l="Each agent"><b>{{ tps(mt.per_agent_tps) if mt.per_agent_tps is not none else missing('not run' if sc.id not in r.scenes_present else 'not measured') }}</b><i class="sub">&nbsp;</i></td>
+          <td class="num c-m{{ ' is-sorted' if sk == 'ttft' }}" data-l="First token"><b>{% if mt.ttft_median_s is none %}{{ missing('not run' if sc.id not in r.scenes_present else 'not measured') }}{% else %}{{ ttft(mt.ttft_median_s) }}{% endif %}</b><i class="sub">{% if mt.ttft_p90_s is not none %}90% in {{ ttft(mt.ttft_p90_s) }}{% else %}&nbsp;{% endif %}</i></td>
+          <td class="num c-m c-eff{{ ' is-sorted' if sk == 'efficiency' }}" data-l="Per joule"><b>{% if mt.tok_per_joule is none %}{{ missing('not measured') }}{% else %}{{ mt.tok_per_joule|num(2) }}{% endif %}</b><i class="sub">&nbsp;</i></td>
+          <td class="c-loads"><span class="rks">{% for s in view.scenes %}{% set rk = r.ranks[s.id] %}
+            {%- if s.id in r.scenes_present and rk is not none %}<a class="rk{{ ' is-cur' if s.id == sc.id }}" href="{{ burl(scene=s.id) }}" tabindex="-1" title="Rank {{ rk }} at {{ s.title }}"><span class="sr">{{ s.title }}: rank </span>{{ rk }}</a>
+            {%- else %}<span class="rk gap{{ ' is-cur' if s.id == sc.id }}">–<span class="sr"> {{ s.title }}: not run</span></span>{% endif %}{% endfor %}</span></td>
+          <td class="c-pick">
+            <label class="pick"><input type="checkbox" data-pick="{{ r.id }}"><span class="sr">Compare {{ r.short_label }}</span></label>
+            <a class="cmp-link" href="{{ r.compare_url }}">Compare</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% if view.row_count > limit %}
+    <p class="more-rows"><a class="tbtn" data-more href="{{ burl(limit=[limit + page_size, 500]|min) }}">Show {{ [page_size, view.row_count - limit]|min }} more</a> <span class="muted">{{ limit }} of {{ view.row_count }}</span></p>
+    {% elif view.truncated %}
+    <p class="note">Showing the first {{ view.shown }} of {{ view.row_count }}. Narrow the filters to see the rest.</p>
+    {% endif %}
+    {% endif %}
+  </section>
+</div>
+
+<p class="sr" id="board-live" role="status" aria-live="polite"></p>
+
+<div class="tray" id="tray" role="region" aria-label="Comparison" hidden>
+  <div class="wrap tray-in">
+    <p class="tray-t"><span id="tray-n">0</span> picked<span id="tray-names"></span></p>
+    <p class="tray-a"><a class="act" id="tray-go" href="/compare">Compare</a> <button class="tbtn" id="tray-clear" type="button">Clear</button></p>
+  </div>
+</div>
+
+{% if replay %}
+<div class="wrap">
+<section class="block replay-sec" aria-labelledby="replay-h">
+  <h2 id="replay-h">Replay of the leader</h2>
+  <p class="rp-sub" id="replay-cap" data-morph><a href="{{ replay.url }}">{{ replay.label }}</a>, {{ sc.title }}. Every agent, at the speed it ran.</p>
+  <div id="replay" data-replay data-run="{{ replay.run_id }}" data-scene="{{ replay.scene }}" data-scenes="{{ lead.scenes_present|join(',') }}" data-trace="{{ replay.trace_url }}"><a href="{{ replay.url }}">Open {{ replay.label }}</a></div>
+</section>
+</div>
+{% endif %}
+
+<div class="wrap">
+<section class="block how" id="how" aria-labelledby="how-h">
+  <h2 id="how-h">How a run is checked</h2>
+  <div class="how-body prose">
+    <p>{{ how_checked.intro }}</p>
+    <h3>Rejected outright</h3>
+    <ul>{% for c in how_checked.hard %}<li><strong>{{ c.name }}.</strong> {{ c.text }}</li>{% endfor %}</ul>
+    <h3>Flagged</h3>
+    <p>Each load also gets up to {{ how_checked.soft|length }} checks ({{ how_checked.soft|length - 1 }} for a single agent, which has no one to run alongside): {% for c in how_checked.soft %}{{ c.short|lower }}{{ ', ' if loop.revindex > 2 else (' and ' if loop.revindex == 2 else '') }}{% endfor %}. Failing one flags the run, and its page says which.</p>
+    <h3>What checks cannot do</h3>
+    <p>{{ how_checked.cannot }}</p>
+    <p><a class="act" href="/method#checks">Read the full method</a></p>
+  </div>
+</section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if replay %}<script type="module" src="{{ asset('js/replay.js') }}"></script>{% endif %}
+<script type="module" src="{{ asset('js/board.js') }}"></script>
+{% endblock %}

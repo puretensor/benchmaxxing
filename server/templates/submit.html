@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+{% from "_macros.html" import codebox %}
+{% set b = view.builder %}
+{% set kf = view.key_form %}
+{% set tool = view.tool %}
+{% set st = {} %}{% for s in view.steps %}{% set _ = st.update({s.id: s}) %}{% endfor %}
+{% set chosen = b.scenes %}
+{% block head %}<link rel="stylesheet" href="{{ asset('css/submit.css') }}">{% endblock %}
+
+{% block main %}
+<div class="wrap">
+  <div class="pagehead">
+    <h1>Submit a run</h1>
+    <p class="sub">{{ view.intro }}</p>
+  </div>
+
+  <ol class="steps">
+
+    {# ---------------------------------------------------------------- 1 key #}
+    <li class="step" id="key">
+      <div class="s-head"><span class="s-n" aria-hidden="true">1</span><h2>{{ st.key.title }}</h2></div>
+      <div class="s-body">
+        <p class="s-text">{{ st.key.text }}</p>
+
+        <form class="key-form" id="key-form" action="{{ kf.endpoint }}" method="post" novalidate hidden data-endpoint="{{ kf.endpoint }}" data-pattern="{{ kf.handle_pattern }}" data-rule="{{ kf.handle_rule }}">
+          <div class="kf-fields">
+            <label class="field">
+              <span>Public handle</span>
+              <input id="handle" name="handle" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="{{ kf.handle_max }}" required aria-describedby="handle-hint">
+              <span class="hint" id="handle-hint">{{ kf.handle_rule }}. Letters are lower-cased.</span>
+            </label>
+            <label class="field">
+              <span>Contact (optional)</span>
+              <input id="contact" name="contact" type="text" autocomplete="email" maxlength="{{ kf.contact_max }}" aria-describedby="contact-hint">
+              <span class="hint" id="contact-hint">Never shown on the site.</span>
+            </label>
+          </div>
+          <div class="kf-act">
+            <button class="btn" type="submit" id="key-btn">Create key</button>
+            <p class="kf-msg" id="key-msg" role="alert"></p>
+          </div>
+        </form>
+
+        <div class="key-out" id="key-out" tabindex="-1" hidden>
+          <p class="ko-h">Your key for <b id="ko-handle"></b></p>
+          {{ codebox('', 'key-val') }}
+          <p class="ko-w"><b>Copy it now.</b> The site does not show it again. It is already filled into the command in step 3.</p>
+        </div>
+
+        <div class="curl">
+          <p class="curl-t"><span class="curl-js">Prefer a terminal?</span><span class="curl-nojs">This form needs JavaScript. Without it, ask for a key from a terminal.</span> The reply holds your key; it appears once.</p>
+          {{ codebox('curl -X POST ' ~ site_url ~ kf.endpoint ~ " \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"handle\": \"your-handle\"}'", 'cmd-curl') }}
+          <p class="note">Keys are limited to {{ view.limits.keys_per_ip_per_day }} per address a day.</p>
+        </div>
+      </div>
+    </li>
+
+    {# ---------------------------------------------------------------- 2 tool #}
+    <li class="step" id="tool">
+      <div class="s-head"><span class="s-n" aria-hidden="true">2</span><h2>{{ st.tool.title }}</h2></div>
+      <div class="s-body">
+        <p class="s-text">{{ st.tool.text }}</p>
+        {{ codebox(tool.install|join('\n') ~ '\n# optional: check it against the published hash\n' ~ tool.check_hash ~ '   # should print ' ~ tool.sha256 ~ ' (bmx ' ~ tool.version ~ ')', 'cmd-tool') }}
+      </div>
+    </li>
+
+    {# ---------------------------------------------------------------- 3 run #}
+    <li class="step" id="run">
+      <div class="s-head"><span class="s-n" aria-hidden="true">3</span><h2>{{ st.run.title }}</h2></div>
+      <div class="s-body">
+        <p class="s-text">{{ st.run.text }}</p>
+
+        <div class="builder" id="builder-wrap">
+          <form class="b-form" id="builder" method="get" action="/submit#builder" autocomplete="off">
+            <div class="b-grid">
+              <label class="field f-base">
+                <span>Server address</span>
+                <input name="base" type="text" inputmode="url" value="{{ b.base }}" spellcheck="false" aria-describedby="h-base">
+                <span class="hint" id="h-base">The root, with no /v1 on the end.</span>
+              </label>
+              <label class="field f-model">
+                <span>Model on Hugging Face</span>
+                <input name="hf_id" type="text" value="{{ b.hf_id }}" placeholder="org/model" spellcheck="false" aria-describedby="h-model">
+                <span class="hint" id="h-model">The repo of the weights. Needed to submit.</span>
+              </label>
+              <label class="field f-quant">
+                <span>Quant</span>
+                <input name="quant" type="text" value="{{ b.quant }}" placeholder="FP8" spellcheck="false" aria-describedby="h-quant">
+                <span class="hint" id="h-quant">The weight format, like FP8 or Q4_K_M.</span>
+              </label>
+              <label class="field f-engine">
+                <span>Engine</span>
+                <select name="engine" aria-describedby="h-engine">{% for e in b.engines %}<option value="{{ e.id }}"{% if e.id == b.engine %} selected{% endif %}>{{ e.label }}</option>{% endfor %}</select>
+                <span class="hint" id="h-engine">If the tool cannot detect it.</span>
+              </label>
+              <label class="field f-cmd">
+                <span>Server command (optional)</span>
+                <input name="command" type="text" value="{{ b.command }}" maxlength="300" placeholder="vllm serve org/model --tensor-parallel-size 2" spellcheck="false" aria-describedby="h-cmd">
+                <span class="hint" id="h-cmd">The command that started the server. It is shown on the run page.</span>
+              </label>
+            </div>
+
+            <fieldset class="b-scenes">
+              <legend>Scenes to run</legend>
+              <div class="sc-groups">
+                <div class="sc-grp">
+                  <span class="sc-gl" id="g-agents">Agents at once</span>
+                  <div class="sc-row" role="group" aria-labelledby="g-agents">
+                    {% for s in b.scenes_all if s.kind == 'agents' %}<label class="check"><input type="checkbox" name="scenes" value="{{ s.id }}"{% if s.id in chosen %} checked{% endif %}><span>{{ scene_short[s.id] }}</span></label>{% endfor %}
+                  </div>
+                </div>
+                <div class="sc-grp">
+                  <span class="sc-gl" id="g-long">Long prompts</span>
+                  <div class="sc-row" role="group" aria-labelledby="g-long">
+                    {% for s in b.scenes_all if s.kind == 'context' %}<label class="check"><input type="checkbox" name="scenes" value="{{ s.id }}"{% if s.id in chosen %} checked{% endif %}><span>{{ s.title }}</span></label>{% endfor %}
+                  </div>
+                </div>
+              </div>
+              <p class="hint">Skip what your model's context window can't hold. Nothing ticked runs every scene.</p>
+            </fieldset>
+
+            <fieldset class="b-hw">
+              <legend>Server on another machine?</legend>
+              <p class="hint">Then say what it runs on. Leave these empty on the machine with the GPUs, so power is recorded too.</p>
+              <div class="hw-grid">
+                <label class="field"><span>GPU name</span><input name="gpu_name" type="text" value="{{ b.gpu_name }}" placeholder="RTX 5090" maxlength="80" spellcheck="false"></label>
+                <label class="field"><span>GPU count</span><input name="gpu_count" type="text" inputmode="numeric" value="{{ b.gpu_count or '' }}" placeholder="2"></label>
+                <label class="field"><span>VRAM per GPU, GB</span><input name="vram_gb" type="text" inputmode="numeric" value="{{ b.vram_gb or '' }}" placeholder="32"></label>
+              </div>
+            </fieldset>
+            <button class="btn apply" type="submit">Build the command</button>
+          </form>
+
+          <div class="b-out" id="builder-out">
+            {{ codebox(b.command_text, 'cmd-main', label='Your command') }}
+            <p class="b-warn" id="b-warn" role="status"></p>
+          </div>
+        </div>
+
+        <h3 class="alt-h">Two common variations</h3>
+        <div class="alts">
+          {{ codebox(b.quick_text, 'cmd-quick', label='A quicker pass, or a model with a short context window') }}
+          {{ codebox(b.remote_text, 'cmd-remote', label="A remote endpoint: say what it runs on") }}
+        </div>
+
+        <div class="watch" id="watch">
+          <h3>{{ st.watch.title }}</h3>
+          <p>{{ st.watch.text }}</p>
+        </div>
+      </div>
+    </li>
+  </ol>
+
+  <section class="clean" id="clean" aria-labelledby="clean-h">
+    <h2 id="clean-h">Getting a clean run</h2>
+    <div class="clean-body">
+      <dl class="notes">
+        {% for n in view.notes %}<div><dt>{{ n.title }}</dt><dd>{{ n.text|flagcode }}</dd></div>{% endfor %}
+        <div><dt>Limits</dt><dd>{{ view.limits.runs_per_day }} runs a day per key, bundles up to {{ view.limits.bundle_mb }} MB before compression, and runs submitted within {{ view.limits.challenge_hours }} hours of their challenge.</dd></div>
+        <div><dt>API</dt><dd>{% for a in view.api_examples %}<code>{{ a }}</code>{{ ', ' if not loop.last }}{% endfor %}. All read endpoints are open.</dd></div>
+      </dl>
+      <p class="stuck">Stuck, or something looks wrong? Open an issue on <a href="{{ view.issues_url }}">GitHub</a>. The tool, site and server are all there, MIT licensed.</p>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}<script type="module" src="{{ asset('js/submit.js') }}"></script>{% endblock %}

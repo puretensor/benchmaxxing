@@ -1,0 +1,63 @@
+{# Site shell. Blocks: head (extra <link>s), main, scripts (extra module scripts). Everything for <head> comes from `page`. #}
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{{ page.title }}</title>
+<meta name="description" content="{{ page.description }}">
+{% if page.robots %}<meta name="robots" content="{{ page.robots }}">{% endif %}
+{% if page.canonical %}<link rel="canonical" href="{{ page.canonical }}">{% endif %}
+<meta property="og:type" content="{{ page.og.type }}">
+<meta property="og:title" content="{{ page.og.title }}">
+<meta property="og:description" content="{{ page.og.description }}">
+<meta property="og:url" content="{{ page.og.url }}">
+<meta property="og:image" content="{{ page.og.image }}">
+<meta name="twitter:card" content="{{ page.twitter_card }}">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<script>{{ theme_script }}</script>
+<link rel="preload" href="{{ asset('fonts/hanken-grotesk-var.woff2') }}" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{{ asset('css/site.css') }}">
+{% block head %}{% endblock %}
+</head>
+<body{% if capture %} class="capture"{% endif %}>
+{% if not capture %}
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <div class="wrap bar">
+    <a class="mark" href="/" aria-label="Benchmaxxing, home">
+      <svg class="mark-ticks" viewBox="0 0 96 8" preserveAspectRatio="none" aria-hidden="true">{% for i in range(0, 25) %}<line x1="{{ i * 4 }}" x2="{{ i * 4 }}" y1="{{ 0 if i in (0, 4, 8, 16, 24) else 4 }}" y2="8"/>{% endfor %}</svg>
+      <span class="mark-name">Benchmaxxing</span>
+    </a>
+    <nav class="main-nav" aria-label="Main">
+      <ul>{% for text, url, key in nav %}<li><a href="{{ url }}"{% if key and (page.nav == key or (key == 'board' and page.nav == 'run')) %} aria-current="page"{% endif %}>{{ text }}</a></li>{% endfor %}</ul>
+    </nav>
+    <button class="menu-btn" type="button" popovertarget="site-menu" aria-label="Menu">Menu</button>
+    <button class="theme-btn" type="button" data-theme-toggle hidden>Dark</button>
+    <div id="site-menu" class="menu" popover>
+      <ul>{% for text, url, key in nav %}<li><a href="{{ url }}"{% if key and page.nav == key %} aria-current="page"{% endif %}>{{ text }}</a></li>{% endfor %}</ul>
+    </div>
+  </div>
+</header>
+{% endif %}
+<main id="main">
+{% block main %}{% endblock %}
+</main>
+{% if not capture %}
+<footer class="foot">
+  <div class="wrap foot-in">
+    <p>Made by <a href="https://puretensor.ai">PureTensor</a>. {{ site_stats.runs|num }} runs, {{ site_stats.tokens|num }} tokens written.</p>
+    <nav aria-label="Footer">
+      <ul>
+        <li><a href="/board">Board</a></li><li><a href="/results">Results</a></li><li><a href="/method">Method</a></li><li><a href="/submit">Submit a run</a></li>
+        <li><a href="/bmx.py">bmx.py</a></li><li><a href="https://github.com/puretensor/benchmaxxing">Source</a></li><li><a href="https://github.com/puretensor/benchmaxxing/issues">Issues</a></li>
+      </ul>
+    </nav>
+  </div>
+</footer>
+{% endif %}
+<script type="module" src="{{ asset('js/site.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>
