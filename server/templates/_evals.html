@@ -1,0 +1,303 @@
+{# Shared pieces of the model evaluation pages. Import with:
+   {% from "_evals.html" import figure, tablefig, figref, rich, facts_row, contents, run_key, forest, pairs, compare_box, histogram, bands, methods, limits, data_block with context %}
+   A study is the view from evals.py; `id` arguments are figure ids such as "fig-1" or "tab-2" from study.figures. #}
+
+{# [[target|text]] in a sentence becomes a link: a #fragment on this page or the id of another study. #}
+{% macro rich(text) %}{% for part in text.split('[[') %}{% if loop.first %}{{ part }}{% else %}{% set bits = part.split(']]', 1) %}{% set l = bits[0].split('|') %}<a href="{{ l[0] if l[0].startswith('#') else '/evaluations/' ~ l[0] }}">{{ l[1] }}</a>{{ bits[1] }}{% endif %}{% endfor %}{% endmacro %}
+
+{% macro fig_of(study, id) %}{% for f in study.figures if f.id == id %}{{ f.label }}{% endfor %}{% endmacro %}
+{% macro figref(study, id) %}<a class="figref" href="#{{ id }}">{{ fig_of(study, id) }}</a>{% endmacro %}
+
+{# A numbered figure: a title line above, then the key and the picture, then a caption that says how to read it.
+   Wrap the picture (key first) in {% call figure(study, 'fig-1') %}. #}
+{% macro figure(study, id, class='') %}
+{% for f in study.figures if f.id == id %}
+<figure class="fig {{ class }}" id="{{ f.id }}" aria-labelledby="{{ f.id }}-t" aria-describedby="{{ f.id }}-c">
+  <p class="fig-title" id="{{ f.id }}-t"><span class="fl">{{ f.label }}.</span> {{ f.title }}.</p>
+  <div class="fig-body">{{ caller() }}</div>
+  <figcaption id="{{ f.id }}-c">{{ f.caption }}</figcaption>
+</figure>
+{% endfor %}
+{% endmacro %}
+
+{# A numbered table: title and caption above, as in a journal. The table inside is named by `{{ id }}-t` (aria-labelledby). #}
+{% macro tablefig(study, id, class='') %}
+{% for f in study.figures if f.id == id %}
+<div class="fig tabfig {{ class }}" id="{{ f.id }}" role="group" aria-labelledby="{{ f.id }}-t">
+  <p class="fig-title" id="{{ f.id }}-t"><span class="fl">{{ f.label }}.</span> {{ f.title }}.</p>
+  <p class="cap" id="{{ f.id }}-c">{{ f.caption }}</p>
+  <div class="fig-body">{{ caller() }}</div>
+</div>
+{% endfor %}
+{% endmacro %}
+
+{% macro facts_row(items) %}
+<dl class="ev-facts">{% for x in items %}<div><dt>{{ x.label }}</dt><dd>{{ x.value }}</dd></div>{% endfor %}</dl>
+{% endmacro %}
+
+{# The sticky list of sections, with the figures and tables beneath it. doc.js marks the section being read. #}
+{% macro contents(study) %}
+<nav class="toc ev-toc" aria-label="Contents">
+  <p class="toc-h">On this page</p>
+  <ol>{% for c in study.toc %}<li><a href="#{{ c.id }}">{{ c.label }}</a></li>{% endfor %}</ol>
+  <p class="toc-h toc-h2">Figures and tables</p>
+  <ol class="toc-figs">{% for f in study.figures %}<li><a href="#{{ f.id }}"><span class="fl">{{ f.label }}</span> {{ f.title }}</a></li>{% endfor %}</ol>
+</nav>
+{% endmacro %}
+
+{# The mark for how a system was run: a filled circle for our own GPUs, an open square for a vendor's client. #}
+{% macro runmark(run) %}<span class="rm rm-{{ run }}" role="img" aria-label="{{ 'Ran on our own GPUs' if run == 'local' else 'Ran in a vendor\'s client' }}"></span>{% endmacro %}
+
+{# The key above a plot: only the marks that are in it. runs: 'local' and/or 'client'; intervals: the 95% interval and the dashed line;
+   boot: the group-resampling interval. #}
+{% macro run_key(runs=['local', 'client'], intervals=true, boot=true) %}
+<p class="ev-key">
+  {% if 'local' in runs %}<span><i class="rm rm-local" aria-hidden="true"></i> Our own GPUs</span>{% endif %}
+  {% if 'client' in runs %}<span><i class="rm rm-client" aria-hidden="true"></i> A vendor's client</span>{% endif %}
+  {% if intervals %}<span><i class="kw" aria-hidden="true"></i> 95% interval</span>{% if boot %}<span><i class="kb" aria-hidden="true"></i> Group resampling</span>{% endif %}<span><i class="kc" aria-hidden="true"></i> All tasks solved</span>{% endif %}
+</p>
+{% endmacro %}
+
+{# Interval plot of the scores of every system. compact: no second interval and no numbers beyond the score (the index). #}
+{% macro forest(study, chosen=[], compact=false, id='forest') %}
+{% set boot = not compact %}
+<div class="fx{{ ' fx-compact' if compact }}">
+<table class="forest" id="{{ id }}-t">
+  <caption class="sr">{{ study.name }}: tasks solved by each system with the 95% interval of the score{% if boot %} and the group-resampling interval{% endif %}</caption>
+  <thead><tr>
+    <th scope="col" class="c-rank"><span class="sr">Rank</span></th>
+    <th scope="col" class="c-sys">System</th>
+    <th scope="col" class="c-plot"><span class="sr">Score as a share of the {{ study.ceiling.tasks }} tasks</span>{{ ev.axis_svg() }}</th>
+    <th scope="col" class="c-num">Solved</th>
+    {% if boot %}<th scope="col" class="c-ci">95% interval</th><th scope="col" class="c-ci">Group resampling</th>{% endif %}
+  </tr></thead>
+  <tbody>
+  {% for s in study.systems %}
+  <tr data-sys="{{ s.id }}"{% if s.id in chosen %} class="is-chosen"{% endif %}>
+    <td class="c-rank">{{ s.rank }}{% if s.tied %}=<span class="sr"> (tied)</span>{% endif %}</td>
+    <th scope="row" class="c-sys" data-pin>{{ runmark(s.run) }}<span class="nm">{{ s.name }}</span></th>
+    <td class="c-plot">{{ ev.forest_svg(s, boot) }}</td>
+    <td class="c-num"><b>{{ s.k }}</b><span class="of"> of {{ s.n }}</span></td>
+    {% if boot %}<td class="c-ci" data-l="95%">{{ s.ci_text }}</td><td class="c-ci" data-l="Resampled">{{ s.bootstrap_text }}</td>{% endif %}
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endmacro %}
+
+{# Gains and losses against a baseline: one row each, filled bars to the right of a centre line for gains and outlined bars to the left for losses.
+   rows: [{name, sub, sys, gained, lost, net, p}]. `sys` (optional) is a system id for the highlighting. #}
+{% macro paired_chart(rows, first, caption, id) %}
+{% set sc = ev.bar_scale([rows|map(attribute='gained')|max, rows|map(attribute='lost')|max]|max) %}
+<p class="ev-key ev-key-marks"><span><i class="pk dn" aria-hidden="true"></i> Lost: the baseline solved it, this did not</span><span><i class="pk up" aria-hidden="true"></i> Gained: this solved it, the baseline did not</span></p>
+<table class="dp" id="{{ id }}">
+  <caption class="sr">{{ caption }}</caption>
+  <thead><tr><th scope="col" class="c-sys">{{ first }}</th><th scope="col" class="c-plot"><span class="sr">Tasks lost to the left, tasks gained to the right</span>{{ ev.axis_svg(sc.ticks) }}</th>
+    <th scope="col" class="c-v">Lost</th><th scope="col" class="c-v">Gained</th><th scope="col" class="c-v">Net</th><th scope="col" class="c-v">p</th></tr></thead>
+  <tbody>{% for r in rows %}
+    <tr{% if r.get('sys') %} data-sys="{{ r.sys }}"{% endif %}><th scope="row" class="c-sys"{% if r.get('sys') %} data-pin{% endif %}><span class="nm">{{ r.name }}</span>{% if r.get('sub') %}<span class="sub">{{ r.sub }}</span>{% endif %}</th>
+      <td class="c-plot">{{ ev.bars_svg(r.gained, r.lost, sc.top, sc.grid) }}</td>
+      <td class="c-v" data-l="Lost">{{ r.lost }}</td><td class="c-v" data-l="Gained">{{ r.gained }}</td><td class="c-v" data-l="Net"><b>{{ r.net }}</b></td><td class="c-v" data-l="p">{{ r.p }}</td></tr>{% endfor %}
+  </tbody>
+</table>
+{% endmacro %}
+
+{# Tasks solved by group, or by category: columns are `cols` [{label, sub}], rows are systems with `cells` [{text, share}]. #}
+{% macro shaded_table(rows, cols, first='System', total=none, tid='') %}
+<div class="table-wrap">
+<table class="ev-tbl shade"{% if tid %} aria-labelledby="{{ tid }}"{% endif %}>
+  <thead><tr><th scope="col" class="c-sys">{{ first }}</th>{% for c in cols %}<th scope="col" class="num"><span class="hl">{{ c.label }}{% if c.sub %}<span class="sub"> {{ c.sub }}</span>{% endif %}</span></th>{% endfor %}{% if total %}<th scope="col" class="num"><span class="hl">{{ total }}</span></th>{% endif %}</tr></thead>
+  <tbody>{% for r in rows %}
+    <tr data-sys="{{ r.id }}"><th scope="row" class="c-sys" data-pin>{{ r.name }}</th>
+      {% for c in r.cells %}<td class="num s{{ c.step }}" data-l="{{ cols[loop.index0].label }}">{{ c.text }}</td>{% endfor %}
+      {% if total %}<td class="num tot" data-l="{{ total }}"><b>{{ r.total }}</b></td>{% endif %}</tr>{% endfor %}
+  </tbody>
+</table>
+</div>
+{% endmacro %}
+
+{# Every attempt: tasks down the side, systems across, one mark each. Each cell says in words what happened, for a screen reader and the tooltip. #}
+{% macro attempts_matrix(study, chosen=[]) %}
+{% set m = study.matrix %}
+{% set said = {'solved': 'solved', 'failed': 'delivered, at least one check failed', 'unusable': 'no usable answer', 'context': 'ran out of context'} %}
+<p class="ev-key ev-key-marks">{% for l in study.codes %}<span><i class="cm s-{{ l.state }}" aria-hidden="true"></i> {{ l.text }}</span>{% endfor %}</p>
+<table class="mx" id="matrix-t" data-grid>
+  <caption class="sr">Outcome of every attempt: one row for each of the {{ study.facts.n_tasks }} tasks, one column for each of the {{ study.facts.n_systems }} systems</caption>
+  <thead><tr>
+    <th scope="col" class="c-id">Task</th><th scope="col" class="c-lv">Level</th>
+    {% for s in m.systems %}<th scope="col" class="vh{{ ' is-chosen' if s.id in chosen }}" data-sys="{{ s.id }}" data-pin><span class="vt">{{ s.name }}</span>{{ runmark(s.run) }}</th>{% endfor %}
+    <th scope="col" class="c-by"><span class="vt">Solved by</span></th>
+  </tr></thead>
+  {% for cat in m.categories %}
+  <tbody>
+    <tr class="cat"><th scope="colgroup" colspan="{{ m.systems|length + 3 }}">{{ cat.name }} <span>{{ cat.rows|length }} tasks, {{ cat.rows[-1].level }} levels</span></th></tr>
+    {% for r in cat.rows %}
+    <tr{% if loop.first or loop.previtem.level != r.level %} class="lv"{% endif %}>
+      <th scope="row" class="c-id">{{ r.id }}</th><td class="c-lv">{{ r.level }}</td>
+      {% for c in r.cells %}{% set sy = m.systems[loop.index0] %}<td class="cell s-{{ c.state }}{{ ' is-chosen' if sy.id in chosen }}" data-sys="{{ sy.id }}" data-tip="{{ sy.name }}: {{ r.label }}: {{ said[c.state] }}"><span class="sr">{{ said[c.state] }}</span></td>{% endfor %}
+      <td class="c-by">{{ r.solved_by }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+  {% endfor %}
+  <tfoot><tr><th scope="row" colspan="2">Solved</th>{% for s in study.systems %}<td class="tot" data-sys="{{ s.id }}">{{ s.k }}</td>{% endfor %}<td></td></tr></tfoot>
+</table>
+{% endmacro %}
+
+{# Which differences hold up: the matrix of paired comparisons. `noun` is "tasks" or "programs". #}
+{% macro pairs(study, chosen=[], noun='tasks') %}
+{% set pw = study.pairwise %}
+{% set many = pw.systems|length > 6 %}
+<p class="ev-key ev-key-marks">
+  <span><i class="pk up" aria-hidden="true"></i> Row system ahead, holds after adjustment</span>
+  <span><i class="pk dn" aria-hidden="true"></i> Column system ahead, holds after adjustment</span>
+  <span><i class="pk no" aria-hidden="true"></i> This test cannot separate them</span>
+</p>
+<table class="pm{{ ' pm-many' if many }}" id="pairs-t" data-grid>
+  <caption class="sr">Pairwise comparison of {{ pw.systems|length }} systems on the same {{ noun }}. Each cell gives the {{ noun }} only the row system solved, the {{ noun }} only the column system solved, and the adjusted p.</caption>
+  <thead><tr><td class="corner"></td>
+    {% for s in pw.systems %}<th scope="col" class="{{ 'vh' if many else 'hh' }}{{ ' is-chosen' if s.id in chosen }}" data-sys="{{ s.id }}" data-pin><span class="n" aria-hidden="true">{{ loop.index }}</span><span class="vt">{{ s.name }}</span></th>{% endfor %}
+  </tr></thead>
+  <tbody>
+  {% for row in pw.matrix %}{% set rs = pw.systems[loop.index0] %}
+    <tr data-sys="{{ rs.id }}"{% if rs.id in chosen %} class="is-chosen"{% endif %}>
+      <th scope="row" data-pin><span class="n" aria-hidden="true">{{ loop.index }}</span><span class="nm">{{ rs.name }}</span></th>
+      {% for c in row %}
+        {% if c is none %}<td class="pc diag" aria-label="same system"></td>
+        {% else %}<td class="pc {{ ('dif up' if c.won > c.lost else 'dif dn') if c.differ else 'nod' }}" data-tip="{{ rs.name }} only: {{ c.won }}. {{ pw.systems[loop.index0].name }} only: {{ c.lost }}. Adjusted p {{ c.p_adj_text }}.">
+          <span class="pn">{{ c.won }}&#8211;{{ c.lost }}</span><span class="pp">{{ '<0.001' if c.p_adj_text == 'below 0.001' else c.p_adj_text }}</span>
+          <span class="sr">{{ rs.name }} only {{ c.won }}, {{ pw.systems[loop.index0].name }} only {{ c.lost }}, adjusted p {{ c.p_adj_text }}, {{ ('row system ahead, a difference' if c.won > c.lost else 'column system ahead, a difference') if c.differ else 'this test cannot separate them' }}</span></td>
+        {% endif %}
+      {% endfor %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% if many %}<p class="pm-note">On a narrow screen the grid shows only the result. The counts and p values are in the table below.</p>{% endif %}
+<ol class="pm-key" aria-hidden="true">{% for s in pw.systems %}<li><span class="n">{{ loop.index }}</span> {{ s.name }}</li>{% endfor %}</ol>
+<details class="alt">
+  <summary>All {{ pw.count }} pairs as a table</summary>
+  <div class="table-wrap">
+  <table class="ev-tbl stackable" aria-label="All {{ pw.count }} pairs of systems">
+    <thead><tr><th scope="col">First system</th><th scope="col">Second system</th><th scope="col" class="num">Only first</th><th scope="col" class="num">Only second</th><th scope="col" class="num">p</th><th scope="col" class="num">Adjusted p</th><th scope="col">This test</th></tr></thead>
+    <tbody>{% for p in pw.pairs|sort(attribute='p_adj') %}
+      <tr><th scope="row" data-l="First system">{{ p.a_name }}</th><td data-l="Second system">{{ p.b_name }}</td><td class="num" data-l="Only first">{{ p.n_a }}</td><td class="num" data-l="Only second">{{ p.n_b }}</td>
+        <td class="num" data-l="p">{{ p.p_text }}</td><td class="num" data-l="Adjusted p">{{ p.p_adj_text }}</td><td data-l="This test">{{ 'finds a difference' if p.differ else 'cannot separate them' }}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  </div>
+</details>
+{% endmacro %}
+
+{# The two-system control. A plain GET form, so it works without JavaScript. #}
+{% macro compare_box(study, cmp, noun='tasks') %}
+<section class="cmp" id="compare" aria-labelledby="compare-h">
+  <h3 id="compare-h">Compare two systems</h3>
+  <form method="get" action="{{ study.path }}#compare" class="cmp-form">
+    <label class="field"><span>First system</span><select name="a">{% for o in cmp.options %}<option value="{{ o.id }}"{% if o.id == cmp.a %} selected{% endif %}>{{ o.name }}</option>{% endfor %}</select></label>
+    <label class="field"><span>Second system</span><select name="b">{% for o in cmp.options %}<option value="{{ o.id }}"{% if o.id == cmp.b %} selected{% endif %}>{{ o.name }}</option>{% endfor %}</select></label>
+    <button class="btn btn-quiet" type="submit">Compare</button>
+  </form>
+  <div class="cmp-out" aria-live="polite">
+    {% if cmp.same|default(false) %}
+    <p class="cmp-verdict cmp-same">Choose two different systems.</p>
+    {% else %}
+    <p class="cmp-verdict"><b>{{ cmp.a_name }}</b> and <b>{{ cmp.b_name }}</b> solved {{ cmp.both }} {{ noun }} together and missed {{ cmp.neither }} together. {{ cmp.a_name }} alone solved {{ cmp.n_a }}; {{ cmp.b_name }} alone solved {{ cmp.n_b }}.
+      Exact p {{ cmp.p_text }}, adjusted for all {{ study.pairwise.count }} pairs {{ cmp.p_adj_text }}.
+      {% if cmp.differ %}They differ after adjustment.{% else %}This test cannot separate them.{% endif %}</p>
+    <div class="cmp-cols">
+      <div><h4>Only {{ cmp.a_name }} solved <span class="muted">({{ cmp.n_a }})</span></h4>
+        {% if cmp.only_a %}<ul class="tlist">{% for t in cmp.only_a %}<li><b>{{ t.id }}</b> <span>{{ t.label.split(', ', 1)[1] }}</span></li>{% endfor %}</ul>{% else %}<p class="muted">None.</p>{% endif %}</div>
+      <div><h4>Only {{ cmp.b_name }} solved <span class="muted">({{ cmp.n_b }})</span></h4>
+        {% if cmp.only_b %}<ul class="tlist">{% for t in cmp.only_b %}<li><b>{{ t.id }}</b> <span>{{ t.label.split(', ', 1)[1] }}</span></li>{% endfor %}</ul>{% else %}<p class="muted">None.</p>{% endif %}</div>
+    </div>
+    {% endif %}
+  </div>
+</section>
+{% endmacro %}
+
+{# How many systems solved each task. #}
+{% macro histogram(study, noun='tasks') %}
+{% set d = study.difficulty %}
+{{ ev.histogram_svg(d.bins, d.systems, noun) }}
+<p class="axt">Number of systems that solved the {{ noun[:-1] }}</p>
+{% endmacro %}
+
+{# Provisional difficulty bands. Always labelled as provisional and descriptive. tid: the id of the table title, which names the table. #}
+{% macro bands(study, tid='') %}
+<div class="table-wrap">
+<table class="ev-tbl stackable bands"{% if tid %} aria-labelledby="{{ tid }}"{% endif %}>
+  <thead><tr><th scope="col">Category</th><th scope="col">Band</th><th scope="col">Task groups</th><th scope="col" class="num">Tasks</th><th scope="col" class="num">Solved</th><th scope="col" class="num">Share</th><th scope="col" class="num">Share leaving out one system</th></tr></thead>
+  <tbody>
+  {% for blk in study.levels %}{% for lv in blk.levels %}
+    <tr{% if loop.first %} class="first"{% endif %}>
+      <th scope="row" class="{{ 'bh' if loop.first else 'bh0' }}" data-l="Category">{% if loop.first %}{{ blk.name }}{% else %}<span class="sr">{{ blk.name }}</span>{% endif %}</th>
+      <td class="bd" data-l="Band"><span class="sr">Band </span>{{ lv.level }}</td><td class="bg" data-l="Task groups">{{ lv.groups|join(', ') }}</td><td class="num bt" data-l="Tasks">{{ lv.tasks }}</td>
+      <td class="num bs" data-l="Solved">{{ lv.passes }} of {{ lv.attempts }}</td><td class="num br" data-l="Share">{{ lv.rate_text }}</td><td class="num bo" data-l="Share leaving out one system">{{ lv.omit_text }}</td>
+    </tr>
+  {% endfor %}{% endfor %}
+  </tbody>
+</table>
+</div>
+{% endmacro %}
+
+{# Methods: task design, how each system was run (with the table), grading, what else the study states, the statistics used. #}
+{% macro methods(study) %}
+{% set nt = study.figures|selectattr('kind', 'equalto', 'table')|list|length + 1 %}
+<h3>Task design</h3>
+<p class="prose">{{ study.task_design.intro }}</p>
+{% if study.task_design['items'] %}<dl class="def">{% for x in study.task_design['items'] %}<div><dt>{{ x.name }}</dt><dd>{{ x.text }}</dd></div>{% endfor %}</dl>{% endif %}
+<h3>How each system was run</h3>
+{% for p in study.setup %}<p class="prose">{{ p }}</p>{% endfor %}
+{# consecutive systems run the same way share one row; a column nobody filled in is left out #}
+{% set ns = namespace(groups=[]) %}
+{% for r in study.run_rows %}
+  {% set key = [r.where, r.software, r.weights, r.decoding, r.note] %}
+  {% if ns.groups and ns.groups[-1].key == key %}{% set _ = ns.groups[-1].rows.append(r) %}{% else %}{% set _ = ns.groups.append({'key': key, 'rows': [r]}) %}{% endif %}
+{% endfor %}
+{% set cols = [] %}
+{% for label, attr in (('Ran on', 'where'), ('Software', 'software'), ('Weights', 'weights'), ('Decoding', 'decoding'), ('Notes', 'note')) if study.run_rows|selectattr(attr)|list %}{% set _ = cols.append((label, attr)) %}{% endfor %}
+<div class="fig tabfig" id="tab-run" role="group" aria-labelledby="tab-run-t">
+  <p class="fig-title" id="tab-run-t"><span class="fl">Table {{ nt }}.</span> Run conditions.</p>
+  <p class="cap" id="tab-run-c">Where and how each system ran. Systems that ran the same way share a row.</p>
+  <div class="table-wrap">
+  <table class="ev-tbl stackable runs" aria-labelledby="tab-run-t">
+    <thead><tr><th scope="col">{{ 'Systems' if ns.groups|length < study.run_rows|length else 'System' }}</th>{% for label, attr in cols %}<th scope="col">{{ label }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for g in ns.groups %}
+      <tr{% if g.rows|length == 1 %} data-sys="{{ g.rows[0].id }}"{% endif %}><th scope="row" data-l="{{ 'Systems' if g.rows|length > 1 else 'System' }}">{% for r in g.rows %}<span class="rn">{{ r.name }}</span>{% endfor %}</th>
+        {% for label, attr in cols %}<td data-l="{{ label }}">{{ g.rows[0][attr] }}</td>{% endfor %}</tr>{% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+<h3>Grading</h3>
+{% for p in study.grading %}<p class="prose">{{ p }}</p>{% endfor %}
+{% for m in study.methods %}<h3 id="m-{{ m.id }}">{{ m.title }}</h3><p class="prose">{{ m.text }}</p>{% endfor %}
+<h3>Statistics</h3>
+<dl class="def">{% for m in study.statistics %}<div id="stat-{{ m.id }}"><dt>{{ m.title }}</dt><dd>{{ m.text }}</dd></div>{% endfor %}</dl>
+{% endmacro %}
+
+{% macro limits(study) %}
+<ol class="ev-limits">{% for x in study.limits %}<li>{{ rich(x) }}</li>{% endfor %}</ol>
+{% endmacro %}
+
+{# Downloads, column definitions, how to cite, version history. #}
+{% macro data_block(study) %}
+{% from "_macros.html" import codebox %}
+{% set dl = study.downloads %}
+<h3>Download</h3>
+<ul class="ev-dl">
+  <li><a href="{{ dl.json }}" download>{{ study.id }}.json</a> <span>The data file as published: every task and every outcome.</span></li>
+  <li><a href="{{ dl.csv }}" download>{{ study.id }}.csv</a> <span>One row for each attempt, with the columns below.</span></li>
+  {% if dl.paper %}<li><a href="{{ dl.paper }}">{{ study.paper.title }}</a> <span>Paper {{ study.paper.id }}, with <a href="{{ dl.paper_data }}">its measurements</a>.</span></li>{% endif %}
+  {% if dl.post %}<li><a href="{{ dl.post }}">The post on X</a> <span>Where the Muse follow-up was first shown.</span></li>{% endif %}
+</ul>
+<h3>CSV columns</h3>
+<dl class="def">{% for c in study.csv_columns %}<div><dt><code>{{ c.name }}</code></dt><dd>{{ c.text }}</dd></div>{% endfor %}</dl>
+<h3>How to cite</h3>
+{{ codebox(study.cite.text, 'cite-text', 'Plain text') }}
+{{ codebox(study.cite.bibtex, 'cite-bib', 'BibTeX') }}
+<h3>Version history</h3>
+<dl class="def ev-versions">{% for v in study.versions %}<div><dt>{{ v.version }}<span class="muted"> {{ v.date }}</span></dt><dd>{{ v.text }}</dd></div>{% endfor %}</dl>
+{% endmacro %}

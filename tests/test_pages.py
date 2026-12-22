@@ -9,7 +9,7 @@ import pytest
 from benchmaxxing import pages
 from support import seed
 
-PAGES = ["/", "/board", "/compare", "/submit", "/method", "/results"]
+PAGES = ["/", "/board", "/compare", "/submit", "/method", "/evaluations", "/evaluations/workday-3"]
 
 
 @pytest.fixture
@@ -138,7 +138,7 @@ def test_meta_per_page_and_per_run(client, seeded):
     assert 'canonical" href="https://benchmaxxing.io/run/r1?scene=c8"' in client.get("/run/r1?scene=c8").text
     assert 'canonical" href="https://benchmaxxing.io/board?scene=c8"' in client.get("/board?scene=c8&q=x&sort=ttft").text
     assert 'canonical" href="https://benchmaxxing.io/"' in client.get("/").text
-    for p in ("/method", "/submit", "/results", "/compare"):
+    for p in ("/method", "/submit", "/evaluations", "/compare"):
         t = client.get(p).text
         assert re.search(r'name="description" content="[^"]+"', t) and 'property="og:url"' in t
     assert 'name="robots" content="noindex"' in client.get("/nowhere").text
@@ -161,7 +161,9 @@ def test_legacy_urls_redirect(client):
     r = client.get("/board.html?scene=c8", follow_redirects=False)
     assert r.status_code == 301 and r.headers["location"] == "/board?scene=c8"
     assert client.get("/index.html", follow_redirects=False).headers["location"] == "/"
-    assert client.get("/results.html", follow_redirects=False).headers["location"] == "/results"
+    for old in ("/results", "/results.html"):
+        r = client.get(old, follow_redirects=False)
+        assert r.status_code == 301 and r.headers["location"] == "/evaluations"
 
 
 def test_page_caching(client, seeded):

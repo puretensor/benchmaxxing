@@ -1,0 +1,54 @@
+{# /evaluations: what these tests are, the two main studies as real previews, the supporting studies, how to read them. #}
+{% extends "base.html" %}
+{% from "_evals.html" import forest, run_key with context %}
+{% block head %}<link rel="stylesheet" href="{{ asset('css/doc.css') }}"><link rel="stylesheet" href="{{ asset('css/evals.css') }}">{% endblock %}
+{% block scripts %}<script type="module" src="{{ asset('js/evals.js') }}"></script>{% endblock %}
+{% block main %}
+<div class="wrap">
+  <header class="doc-head ev-head ev-index-head">
+    <h1 class="h1">{{ view.title }}</h1>
+    <p class="sub">{{ view.intro }}</p>
+    <p class="sub">{{ view.difference }} <a href="/board">See the Speed board</a>.</p>
+  </header>
+
+  {% for s in view.main %}
+  <section class="ev-study" id="{{ 'hard-engineering' if s.id == 'scheduling' else s.id }}" aria-labelledby="{{ s.id }}-h">
+    <div class="ev-study-text">
+      {% if s.id == 'scheduling' %}<span id="scheduling"></span>{% endif %}
+      <p class="kicker">Main evaluation {{ loop.index }}</p>
+      <h2 id="{{ s.id }}-h"><a href="{{ s.path }}">{{ s.name }}</a></h2>
+      <p class="ev-question">{{ s.question }}</p>
+      <p class="ev-finding">{{ s.finding }}</p>
+      <dl class="ev-design">{% for x in s.design %}<div><dt>{{ x.label }}</dt><dd>{{ x.value }}</dd></div>{% endfor %}</dl>
+      <p><a class="act" href="{{ s.path }}">Read the study</a></p>
+    </div>
+    <figure class="ev-study-fig fig" aria-label="{{ s.name }}: tasks solved by each system" aria-describedby="{{ s.id }}-c">
+      {{ run_key(s.systems|map(attribute='run')|unique|list, true, false) }}
+      {{ forest({'systems': s.systems, 'ceiling': s.ceiling, 'name': s.name}, compact=true, id='ix-' ~ s.id) }}
+      <figcaption id="{{ s.id }}-c">Tasks solved out of {{ s.ceiling.tasks }}, with the 95% interval of each score.</figcaption>
+    </figure>
+  </section>
+  {% endfor %}
+
+  <section class="ev-support" id="supporting" aria-labelledby="supporting-h">
+    <h2 id="supporting-h">Supporting studies</h2>
+    <p class="prose">Shorter follow-ups to the two main evaluations. Each has its own figures, methods, limits and data.</p>
+    <ul>{% for s in view.supporting %}
+      <li id="{{ s.id }}"><div><h3><a href="{{ s.path }}">{{ s.name }}</a></h3><p class="ev-sq">{{ s.question }}</p></div>
+        <div><p class="ev-sf">{{ s.finding }}</p>
+          <p class="ev-sm">{% for x in s.design if x.label in ('Tasks', 'Systems', 'Checkpoints', 'Clients', 'Conditions', 'Date') %}<span>{{ x.value }} {{ x.label|lower if x.label != 'Date' else '' }}</span>{% endfor %}</p></div></li>{% endfor %}
+    </ul>
+  </section>
+
+  <div class="ev-lower">
+    <section id="how-to-read" aria-labelledby="how-h">
+      <h2 id="how-h">How to read these</h2>
+      <dl class="def">{% for d in view.how_to_read %}<div><dt>{{ d.term }}</dt><dd>{{ d.text }}</dd></div>{% endfor %}</dl>
+    </section>
+    <section id="versions" aria-labelledby="ver-h">
+      <h2 id="ver-h">Versions and changes</h2>
+      <dl class="def ev-versions">{% for v in view.versions %}<div><dt>{{ v.date }}</dt><dd>{{ v.text }}</dd></div>{% endfor %}</dl>
+    </section>
+  </div>
+</div>
+{% endblock %}

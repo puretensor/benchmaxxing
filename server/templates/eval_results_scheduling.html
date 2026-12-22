@@ -1,0 +1,76 @@
+{# Scheduling: the results, in the order of the summary. #}
+{% from "_evals.html" import figure, tablefig, run_key, forest, shaded_table, pairs, compare_box, histogram, bands, figref with context %}
+{% set chosen = [cmp.a, cmp.b] if cmp and not cmp.is_default and not cmp.same|default(false) else [] %}
+{% set f = study.facts %}
+<p class="prose ev-guide">Each system wrote one program for each task. A task is solved only when its program ran on all {{ f.program_checks }} hidden inputs and every output matched.</p>
+
+{% call figure(study, 'fig-1') %}
+  {{ run_key(['local'], true, study.systems|selectattr('bootstrap')|list|length > 0) }}
+  {{ forest(study, chosen) }}
+{% endcall %}
+
+{% set gt = ev.group_table(study) %}
+{% call tablefig(study, 'tab-1') %}
+  {{ shaded_table(gt[1], gt[0], total='All tasks', tid='tab-1-t') }}
+{% endcall %}
+
+{% macro checks_matrix(study, chosen) %}
+{% set m = study.matrix %}
+<p class="ev-key ev-key-marks"><span><i class="hc s4" aria-hidden="true">{{ m.checks }}</i> All {{ m.checks }} checks passed: solved</span><span><i class="hc s2" aria-hidden="true">12</i> Some checks passed: stronger shading means more passed</span><span><i class="hc s0" aria-hidden="true">0</i> None passed</span>
+  <span class="wide">A word beside a number: <i class="endw">error</i> stopped with an error, <i class="endw">timeout</i> ran past 20 seconds, <i class="endw">context</i> out of context</span></p>
+<table class="ck" id="checks-t" data-grid>
+  <caption class="sr">Checks passed out of {{ m.checks }} by the program each system wrote for each task</caption>
+  <thead><tr><th scope="col" class="c-id">Task</th>{% for s in m.systems %}<th scope="col" class="hs{{ ' is-chosen' if s.id in chosen }}" data-sys="{{ s.id }}" data-pin>{{ s.name }}</th>{% endfor %}<th scope="col" class="c-by">Solved by</th></tr></thead>
+  {% for g in m.groups %}
+  <tbody>
+    <tr class="cat"><th scope="colgroup" colspan="{{ m.systems|length + 2 }}">{{ g.id }} <span>{{ g.kind }}, level {{ g.level }}, {{ 'planned set' if g.stage == 'confirm' else 'added later' }}</span></th></tr>
+    {% for r in g.rows %}
+    <tr><th scope="row" class="c-id">{{ r.id }}</th>
+      {% for c in r.cells %}{% set sy = m.systems[loop.index0] %}<td class="hc s{{ ev.check_step(c.checks, m.checks) }}{{ ' is-chosen' if sy.id in chosen }}" data-sys="{{ sy.id }}" data-tip="{{ sy.name }}: {{ r.label }}: {{ c.checks }} of {{ m.checks }} checks{{ '' if c.end == 'ran' else ', ' ~ c.end }}">
+        <b>{{ c.checks }}</b>{% if c.end != 'ran' %}<i class="endw">{{ c.end }}</i>{% endif %}<span class="sr"> of {{ m.checks }} checks{{ '' if c.end == 'ran' else ', ' ~ c.end }}</span></td>{% endfor %}
+      <td class="c-by">{{ r.solved_by }}</td></tr>
+    {% endfor %}
+  </tbody>
+  {% endfor %}
+  <tfoot><tr><th scope="row">Solved</th>{% for s in study.systems %}<td class="tot" data-sys="{{ s.id }}">{{ s.k }}</td>{% endfor %}<td></td></tr>
+    <tr><th scope="row">Checks passed</th>{% for s in study.systems %}<td class="tot" data-sys="{{ s.id }}">{{ s.checks.of }}</td>{% endfor %}<td></td></tr></tfoot>
+</table>
+{% endmacro %}
+{% call figure(study, 'fig-2', 'fig-checks') %}
+  {{ checks_matrix(study, chosen) }}
+{% endcall %}
+
+{% call figure(study, 'fig-3') %}
+  {% set order = ['partly', 'error', 'timeout', 'context', 'none'] %}
+  {% set short = {'error': 'Stopped with an error', 'timeout': 'Ran past 20 seconds', 'context': 'Out of context'} %}
+  <p class="ev-key ev-key-marks"><span><i class="fk k-ok" aria-hidden="true"></i> Solved</span>{% for kid in order %}{% for k in study.failures[0].kinds if k.id == kid %}<span><i class="fk k-{{ k.id }}" aria-hidden="true"></i> {{ short.get(k.id, k.label|capitalize) }}</span>{% endfor %}{% endfor %}</p>
+  <div class="fb" role="table" aria-label="How the programs of each system ended, task by task">
+    {% for fl in study.failures %}
+    <div class="fb-row" role="row" data-sys="{{ fl.system }}">
+      <div class="fb-name" role="rowheader" data-pin>{{ fl.name }}</div>
+      <div class="fb-track" style="--t:{{ study.facts.n_tasks }}" aria-hidden="true"><span class="fb-seg k-ok" style="--n:{{ study.facts.n_tasks - fl.failed }}"></span>{% for kid in order %}{% for k in fl.kinds if k.id == kid and k.count %}<span class="fb-seg k-{{ k.id }}" style="--n:{{ k.count }}"></span>{% endfor %}{% endfor %}</div>
+      <div class="fb-n" role="cell"><b>{{ study.facts.n_tasks - fl.failed }}</b> of {{ study.facts.n_tasks }} solved</div>
+    </div>
+    {% endfor %}
+  </div>
+  <div class="table-wrap">
+  <table class="ev-tbl stackable fbt">
+    <caption class="sr">Failed tasks by the way the program failed</caption>
+    <thead><tr><th scope="col">System</th>{% for k in study.failures[0].kinds %}<th scope="col" class="num">{{ short.get(k.id, k.label|capitalize) }}</th>{% endfor %}<th scope="col" class="num">Failed</th></tr></thead>
+    <tbody>{% for fl in study.failures %}<tr data-sys="{{ fl.system }}"><th scope="row" data-l="System" data-pin>{{ fl.name }}</th>{% for k in fl.kinds %}<td class="num{{ ' zero' if not k.count }}" data-l="{{ short.get(k.id, k.label|capitalize) }}">{{ k.count }}</td>{% endfor %}<td class="num" data-l="Failed"><b>{{ fl.failed }}</b></td></tr>{% endfor %}</tbody>
+  </table>
+  </div>
+{% endcall %}
+
+{% call figure(study, 'fig-4', 'fig-pairs') %}
+  {{ pairs(study, chosen) }}
+{% endcall %}
+{{ compare_box(study, cmp) }}
+
+{% call figure(study, 'fig-5') %}
+  {{ histogram(study) }}
+{% endcall %}
+
+{% call tablefig(study, 'tab-2') %}
+  {{ bands(study, 'tab-2-t') }}
+{% endcall %}

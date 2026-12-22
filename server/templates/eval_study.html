@@ -1,0 +1,52 @@
+{# One study of the model evaluations, set as a paper: header, summary, results, methods, limits, data. The results are in
+   eval_results_<study>.html; Shared pieces are in _evals.html. #}
+{% extends "base.html" %}
+{% from "_evals.html" import facts_row, contents, figref, methods, limits, data_block with context %}
+{% block head %}<link rel="stylesheet" href="{{ asset('css/doc.css') }}"><link rel="stylesheet" href="{{ asset('css/evals.css') }}">{% endblock %}
+{% block scripts %}<script type="module" src="{{ asset('js/evals.js') }}"></script>{% endblock %}
+{% block main %}
+{% set chosen = [cmp.a, cmp.b] if cmp and not cmp.is_default else [] %}
+<div class="wrap">
+  <header class="doc-head ev-head">
+    <p class="crumb"><a href="/evaluations">Model evaluations</a> <span aria-hidden="true">/</span> <span aria-current="page">{{ study.name }}</span></p>
+    <h1 class="h1">{{ study.name }}</h1>
+    <p class="sub ev-q">{{ study.question }}</p>
+    {{ facts_row(study.facts_row) }}
+    <p class="ev-links">
+      <span>Data</span> <a href="{{ study.downloads.json }}" download>JSON</a> <a href="{{ study.downloads.csv }}" download>CSV</a>
+      {% if study.downloads.paper %}<span class="sep" aria-hidden="true"></span><span>Paper</span> <a href="{{ study.downloads.paper }}">{{ study.paper.id }}</a>{% endif %}
+      {% if study.downloads.post %}<span class="sep" aria-hidden="true"></span><a href="{{ study.downloads.post }}">Post on X</a>{% endif %}
+    </p>
+  </header>
+
+  <div class="doc ev-doc">
+    {{ contents(study) }}
+    <article class="doc-body ev-body">
+      <section id="summary" aria-labelledby="summary-h">
+        <h2 id="summary-h">Summary</h2>
+        <ol class="ev-sum">{% for f in study.summary %}<li>{{ f.text|replace('p = ', 'p\u00a0=\u00a0') }} <span class="nb">{{ figref(study, f.figure) }}</span></li>{% endfor %}</ol>
+      </section>
+
+      <section id="results" aria-labelledby="results-h">
+        <h2 id="results-h">Results</h2>
+        {% include 'eval_results_' ~ study.id ~ '.html' %}
+      </section>
+
+      <section id="methods" aria-labelledby="methods-h">
+        <h2 id="methods-h">Methods</h2>
+        {{ methods(study) }}
+      </section>
+
+      <section id="limits" aria-labelledby="limits-h">
+        <h2 id="limits-h">Limits</h2>
+        {{ limits(study) }}
+      </section>
+
+      <section id="data" aria-labelledby="data-h">
+        <h2 id="data-h">Data and citation</h2>
+        {{ data_block(study) }}
+      </section>
+    </article>
+  </div>
+</div>
+{% endblock %}

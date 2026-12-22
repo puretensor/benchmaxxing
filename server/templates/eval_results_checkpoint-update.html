@@ -1,0 +1,43 @@
+{# DeepSeek 1017 to 1214: the results, in the order of the summary. #}
+{% from "_evals.html" import figure, tablefig, paired_chart, figref with context %}
+{% set f = study.facts %}
+{% set sets = study.sets %}
+<p class="prose ev-guide">The older checkpoint is {{ f.a }} and the newer is {{ f.b }}. Each tried every task once.</p>
+
+{% call figure(study, 'fig-1') %}
+  {% set rows = [] %}
+  {% for key, label in (('all', 'All tasks'), ('retained', 'Kept from an earlier set'), ('fresh', 'New tasks'), ('finished', 'Both finished')) %}
+    {% set ch = sets[key].change %}
+    {% set _ = rows.append({'name': label, 'sub': sets[key].n ~ ' tasks', 'gained': ch.gained, 'lost': ch.lost, 'net': ch.net_text, 'p': ch.p_text}) %}
+  {% endfor %}
+  {{ paired_chart(rows, 'Tasks', 'Tasks the newer checkpoint gained and lost against the older one, for all tasks and for each part of them', 'paired-t') }}
+{% endcall %}
+
+{% call tablefig(study, 'tab-1') %}
+<div class="table-wrap">
+<table class="ev-tbl stackable" aria-labelledby="tab-1-t">
+  <thead><tr><th scope="col">Task set</th><th scope="col" class="num">Tasks</th>
+    <th scope="col" class="num">Older solved</th><th scope="col" class="num">95% interval</th><th scope="col" class="num">Newer solved</th><th scope="col" class="num">95% interval</th><th scope="col" class="num">Out of context, older and newer</th></tr></thead>
+  <tbody>{% for key, label in (('all', 'All tasks'), ('retained', 'Kept from an earlier set'), ('fresh', 'New tasks'), ('finished', 'Both finished')) %}{% set x = sets[key] %}
+    <tr><th scope="row" data-l="Task set">{{ label }}</th><td class="num" data-l="Tasks">{{ x.n }}</td>
+      <td class="num" data-l="Older solved"><b>{{ x.scores[0].k }}</b></td><td class="num" data-l="Older, 95% interval">{{ x.scores[0].ci_text }}</td>
+      <td class="num" data-l="Newer solved"><b>{{ x.scores[1].k }}</b></td><td class="num" data-l="Newer, 95% interval">{{ x.scores[1].ci_text }}</td>
+      <td class="num" data-l="Out of context">{{ x.context[0] }} and {{ x.context[1] }}</td></tr>{% endfor %}
+  </tbody>
+</table>
+</div>
+{% endcall %}
+
+{% call figure(study, 'fig-2') %}
+  <p class="ev-key"><span><i class="rm rm-old" aria-hidden="true"></i> Older checkpoint</span><span><i class="rm rm-new" aria-hidden="true"></i> Newer checkpoint</span></p>
+  <table class="dp" id="cat-t">
+    <caption class="sr">Share of the new tasks solved in each category by each checkpoint</caption>
+    <thead><tr><th scope="col" class="c-sys">Category</th><th scope="col" class="c-plot"><span class="sr">Share of the tasks of the category solved</span>{{ ev.axis_svg() }}</th>
+      <th scope="col" class="c-v">Older</th><th scope="col" class="c-v">Newer</th><th scope="col" class="c-v">Net</th></tr></thead>
+    <tbody>{% for c in study.categories %}
+      <tr><th scope="row" class="c-sys"><span class="nm">{{ c.name }}</span><span class="sub">{{ c.n }} tasks</span></th>
+        <td class="c-plot">{{ ev.dumbbell_svg(c.scores[0].rate, c.scores[1].rate) }}</td>
+        <td class="c-v" data-l="Older">{{ c.scores[0].k }}</td><td class="c-v" data-l="Newer"><b>{{ c.scores[1].k }}</b></td><td class="c-v" data-l="Net">{{ c.net_text }}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+{% endcall %}

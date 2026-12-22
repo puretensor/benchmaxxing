@@ -1,0 +1,224 @@
+{
+ "study": "clients",
+ "unit": "one submission per checkpoint, client and task",
+ "codes": {
+  "1": "solved",
+  "0": "wrong answer",
+  "T": "unusable: tool-call markup instead of an answer",
+  "L": "ran out of context"
+ },
+ "tasks": [
+  {
+   "id": "H01",
+   "category": "engineering"
+  },
+  {
+   "id": "H02",
+   "category": "engineering"
+  },
+  {
+   "id": "H03",
+   "category": "engineering"
+  },
+  {
+   "id": "H04",
+   "category": "engineering"
+  },
+  {
+   "id": "H05",
+   "category": "engineering"
+  },
+  {
+   "id": "H06",
+   "category": "engineering"
+  },
+  {
+   "id": "H07",
+   "category": "engineering"
+  },
+  {
+   "id": "H08",
+   "category": "engineering"
+  },
+  {
+   "id": "H09",
+   "category": "engineering"
+  },
+  {
+   "id": "H10",
+   "category": "engineering"
+  },
+  {
+   "id": "H11",
+   "category": "engineering"
+  },
+  {
+   "id": "H12",
+   "category": "engineering"
+  },
+  {
+   "id": "H13",
+   "category": "evidence"
+  },
+  {
+   "id": "H14",
+   "category": "evidence"
+  },
+  {
+   "id": "H15",
+   "category": "evidence"
+  },
+  {
+   "id": "H16",
+   "category": "evidence"
+  },
+  {
+   "id": "H17",
+   "category": "evidence"
+  },
+  {
+   "id": "H18",
+   "category": "evidence"
+  },
+  {
+   "id": "H19",
+   "category": "evidence"
+  },
+  {
+   "id": "H20",
+   "category": "evidence"
+  },
+  {
+   "id": "H21",
+   "category": "evidence"
+  },
+  {
+   "id": "H22",
+   "category": "evidence"
+  },
+  {
+   "id": "H23",
+   "category": "evidence"
+  },
+  {
+   "id": "H24",
+   "category": "evidence"
+  },
+  {
+   "id": "H25",
+   "category": "evidence"
+  },
+  {
+   "id": "H26",
+   "category": "evidence"
+  },
+  {
+   "id": "H27",
+   "category": "evidence"
+  },
+  {
+   "id": "H28",
+   "category": "evidence"
+  },
+  {
+   "id": "H29",
+   "category": "mail"
+  },
+  {
+   "id": "H30",
+   "category": "mail"
+  },
+  {
+   "id": "H31",
+   "category": "mail"
+  },
+  {
+   "id": "H32",
+   "category": "mail"
+  },
+  {
+   "id": "H33",
+   "category": "mail"
+  },
+  {
+   "id": "H34",
+   "category": "mail"
+  },
+  {
+   "id": "H35",
+   "category": "mail"
+  },
+  {
+   "id": "H36",
+   "category": "mail"
+  },
+  {
+   "id": "H37",
+   "category": "mail"
+  },
+  {
+   "id": "H38",
+   "category": "mail"
+  },
+  {
+   "id": "H39",
+   "category": "mail"
+  },
+  {
+   "id": "H40",
+   "category": "mail"
+  }
+ ],
+ "checkpoints": [
+  {
+   "id": "deepseek-v4-1-flash-1017",
+   "name": "DeepSeek V4.1 Flash 1017"
+  },
+  {
+   "id": "deepseek-v4-1-flash-1214",
+   "name": "DeepSeek V4.1 Flash 1214"
+  }
+ ],
+ "clients": [
+  {
+   "id": "runner",
+   "name": "Our own runner",
+   "outcomes": {
+    "deepseek-v4-1-flash-1017": "000011111111LLLL100000011111101000001111",
+    "deepseek-v4-1-flash-1214": "0111001111111111L00111100111LLL000110011"
+   }
+  },
+  {
+   "id": "dsh",
+   "name": "DeepSeek Harness",
+   "outcomes": {
+    "deepseek-v4-1-flash-1017": "111011111111111110TT01101T11101100101001",
+    "deepseek-v4-1-flash-1214": "1111111101111111101111101111100000100111"
+   }
+  },
+  {
+   "id": "claude",
+   "name": "Claude Code",
+   "outcomes": {
+    "deepseek-v4-1-flash-1017": "1100011111111001110101110111000110110111",
+    "deepseek-v4-1-flash-1214": "1111111111111111101111101111101010100001"
+   }
+  },
+  {
+   "id": "codex",
+   "name": "Codex CLI",
+   "outcomes": {
+    "deepseek-v4-1-flash-1017": "100101110111TTTTTT1TTTTTTT1T1TT00T1TT11T",
+    "deepseek-v4-1-flash-1214": "111111111111TTTT1T0TT0TTTT1TT00010100T1T"
+   }
+  },
+  {
+   "id": "omp",
+   "name": "hal-omp",
+   "outcomes": {
+    "deepseek-v4-1-flash-1017": "000111110110T1TT0TT01TTTTT1100T0011T1T00",
+    "deepseek-v4-1-flash-1214": "111011111111TTTT1T111T110111T011T0100101"
+   }
+  }
+ ]
+}

@@ -1,0 +1,34 @@
+{# Workday 3: the results, in the order of the summary. #}
+{% from "_evals.html" import figure, tablefig, run_key, forest, shaded_table, attempts_matrix, pairs, compare_box, histogram, bands, figref with context %}
+{% set chosen = [cmp.a, cmp.b] if cmp and not cmp.is_default and not cmp.same|default(false) else [] %}
+{% set f = study.facts %}
+{% set runs = study.systems|map(attribute='run')|unique|list %}
+<p class="prose ev-guide">Each system tried each task once, and a task counts as solved only when every check passes.</p>
+
+{% call figure(study, 'fig-1') %}
+  {{ run_key(runs, true, study.systems|selectattr('bootstrap')|list|length > 0) }}
+  {{ forest(study, chosen) }}
+{% endcall %}
+
+{% set tc = ev.category_table(study) %}
+{% call tablefig(study, 'tab-1') %}
+  {{ shaded_table(tc[1], tc[0], total='All tasks', tid='tab-1-t') }}
+{% endcall %}
+
+{% call figure(study, 'fig-2', 'fig-matrix') %}
+  {{ run_key(runs, false) }}
+  {{ attempts_matrix(study, chosen) }}
+{% endcall %}
+
+{% call figure(study, 'fig-3', 'fig-pairs') %}
+  {{ pairs(study, chosen) }}
+{% endcall %}
+{{ compare_box(study, cmp) }}
+
+{% call figure(study, 'fig-4') %}
+  {{ histogram(study) }}
+{% endcall %}
+
+{% call tablefig(study, 'tab-2') %}
+  {{ bands(study, 'tab-2-t') }}
+{% endcall %}

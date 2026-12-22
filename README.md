@@ -30,6 +30,45 @@ NVIDIA, AMD and Intel GPUs are detected on their own, and their power is sampled
 | `ctx32k` | 16 code reviews at once, each over ~32K tokens of real source (CPython 3.12 stdlib) |
 | `ctx128k` | one code review over ~125K tokens of real source |
 
+## Model evaluations
+
+`/evaluations` holds PureTensor's own tests of whether a model gets the work right: five studies, each on its own page
+(`/evaluations/workday-3`, `scheduling`, `checkpoint-update`, `clients`, `wording`) with the data as `/evaluations/<study>.json`
+(the file unchanged) and `/evaluations/<study>.csv` (one row per attempt, generated). The old `/results` answers 301 to `/evaluations`.
+Every number on a page is computed from the data files in Python (standard library only) when the app loads them, and
+the words live in `server/benchmaxxing/evals_content.py`. A sentence there that quotes a result carries a `{name}` that `evals.py` fills from
+the study's `facts`, so a result cannot appear on a page unless the data gives it. Numbers typed in the text describe the design (tasks per category, settings, versions, run dates); `{n_w}` and `{n_W}` write a whole number from 0 to 20 as a word.
+
+### Add a system to a study
+
+1. In `site/evaluations/<study>.json` add an entry to `systems` with `id`, `name`, `run` (`"local"` for our own GPUs, `"client"` for a vendor's client) and `added` (a date),
+   and its outcomes: a string with one letter per task, in the order of `tasks` (`outcomes`), or for scheduling the number of checks passed and
+   how each program ended (`checks`, `ends`). Keep the list in score order.
+2. In `evals_content.py` add the system's run conditions to the study's `*_RUNS` table (where it ran, software, weights, notes). Settings shared by all systems are stated once in the study's `conditions`.
+3. Read the study's findings, limits and `conditions` again. Counts follow the data, but a sentence that names systems or run dates may no longer be true. Add a line to `versions`.
+4. Run `python -m pytest tests/test_evals.py`. Ranks, intervals, paired tests, difficulty and the contents of every figure follow from the data.
+
+### Add a study
+
+1. Put `site/evaluations/<id>.json` in place: `study` (the id), `unit`, the outcome `codes` (a letter for each way an attempt can end, with `"1"` for solved), `tasks` and the
+   per-system or per-condition outcomes. Copy the closest existing file for its shape.
+2. Add a `build` function for it in `evals.py` (it returns the numbers, the `facts` and the figures' data) and list it in `BUILD` and `ORDER`; add the CSV rows in `csv_text`.
+3. Add the study to `STUDIES` in `evals_content.py`: name, question, finding, findings (each pointing at a figure id), figure titles and captions, task design, how the systems were run, grading,
+   limits, run conditions, CSV columns and version history. List it in `INDEX["main"]` or `INDEX["supporting"]`.
+4. Add `server/templates/eval_results_<id>.html` with the figures and tables, using the macros in `_evals.html` (`figure`, `tablefig`, `forest`, `shaded_table`, `pairs`, `paired_chart`, `histogram`, `bands`)
+   and the helpers in `eval_charts.py`. Every study needs that file.
+5. Add it to the tests: its numbers in `test_evals.py`, and its address to `PAGES` in `tests/browser/evals_checks.py`.
+
+### What validates it
+
+`evals.build` refuses a data file that does not hold together and says which file and which value: wrong length of an outcome string, a letter not in `codes`, a duplicate id, an unknown category,
+a system list out of score order, an `added` that is not a real date, groups of related tasks of unequal size, a number of checks outside 0 to the checks per program, an ending that contradicts the checks, a total that does not add up
+(`fresh_by_category`, follow-up counts), a condition with tasks not in the original, a missing run-conditions entry, or content that uses a `{fact}` the data does not give. A broken file
+makes `/evaluations` answer 503 with the reason instead of a wrong page. `tests/test_evals.py` checks the published numbers, the refusals, the routes and downloads, and the wording rules (no "significantly" without
+"adjusted", no interval for a perfect score, no em dashes, no private paths). `tests/test_browser_evals.py` opens all six pages in a browser: no console errors or failed requests, no sideways scroll at 320, 390, 768 and
+1440 px, every contents and figure link lands, the compare form works with JavaScript off, a picked system is marked in every figure, matrix cells have tooltips, and the JSON and CSV downloads parse and match the data.
+It needs the system `python3` with Playwright and skips without it.
+
 ## Issues welcome
 
 - **Bug** in the tool, the site or the API
@@ -44,11 +83,13 @@ Open one at https://github.com/puretensor/benchmaxxing/issues
 | Path | What |
 |---|---|
 | `tool/bmx.py` | The bench tool. One file, needs Python 3.9+ and aiohttp. Also the suite definition the server imports. Frozen: tools in the wild depend on it. |
-| `site/` | Static files: stylesheets, scripts, fonts, images, `suite/`, `bmx.py` (a byte copy of `tool/bmx.py`), `results.json`. |
+| `site/` | Static files: stylesheets, scripts, fonts, images, `suite/`, `bmx.py` (a byte copy of `tool/bmx.py`), `evaluations/` (the data files of the model evaluations). |
 | `server/app.py` | Thin entry point (`app = create_app()`) and the `rescore` command. |
 | `server/benchmaxxing/` | The server package, see below. |
 | `server/templates/` | Jinja2 templates (autoescape on). One hashed inline snippet applies the theme before first paint; everything else is a file. |
 | `server/requirements.txt` | Pinned runtime (Python 3.12). `requirements-dev.txt` adds the test tools. |
+| `site/css/evals.css`, `site/js/evals.js` | Styles and the small script of the evaluations pages. The script only adds highlighting, tooltips and contents tracking: every page and the compare form work without it. |
+| `server/templates/eval_*.html`, `_evals.html` | `eval_index.html` is the index, `eval_study.html` the frame of a study page (header, summary, results, methods, limits, data), `eval_results_<study>.html` the figures and tables of one study, and `_evals.html` the shared macros. |
 | `tests/` | `python -m pytest`: scoring, API faults, views, charts, pages, the real client against a fake OpenAI endpoint. The older `unittest` files run under pytest too. |
 | `VERSION` | The release number; `server/benchmaxxing/__init__.py` carries the same one and a test keeps them equal. |
 
@@ -63,7 +104,10 @@ Open one at https://github.com/puretensor/benchmaxxing/issues
 | `scoring.py` | Metrics and checks: the scoring contract. Computed only from the token trace. |
 | `bundles.py` | Streaming gunzip with a hard cap, ingest in a worker thread (one at a time), atomic file writes, rescore. |
 | `queries.py` | Every view as plain dicts: board, run, compare, submit, method. |
-| `results.py` | The published task-suite scores: ranks, ties, ceiling, difficulty levels, and the refusals on inconsistent data. |
+| `evals.py` | The model evaluations at `/evaluations`: loads and validates `site/evaluations/*.json`, computes every number the pages show (scores, intervals, paired tests, difficulty, failure breakdowns) and the CSV downloads, and refuses inconsistent data. |
+| `evals_stats.py` | Wilson intervals, the exact group bootstrap (a convolution over group totals, no random draws), the exact McNemar test, Holm adjustment and difficulty bands. |
+| `eval_charts.py` | Server-rendered SVG for the evaluations pages: interval plot, axes, histogram, dot, bar, dumbbell and lollipop plots, and the rows of the category and group tables. Templates reach it as `ev`. |
+| `evals_content.py` | The words of the evaluations: names, questions, findings, limits, run conditions. Results in them are filled in from the data. |
 | `charts.py` | Geometry for server-drawn SVG: scales, ticks, gap-aware paths, label placement. No colours. |
 | `api.py`, `admin.py` | The JSON API (unchanged contract) and the admin routes. |
 | `pages.py` | HTML routes, lenient parameters, security headers, template helpers (`asset()`, filters). |

@@ -1,0 +1,54 @@
+{# Wording and second tries: the results, in the order of the summary. #}
+{% from "_evals.html" import figure, tablefig, figref with context %}
+{% set f = study.facts %}
+{% set fu = study.follow_up %}
+{% set tk = ev.count_ticks(f.n_tasks, 2) %}
+<p class="prose ev-guide">Each of the {{ study.systems|length }} systems wrote one program for each of the {{ f.n_tasks }} engineering tasks, first as submitted and then under changed conditions.</p>
+
+{% call figure(study, 'fig-1') %}
+  <p class="ev-key"><span><i class="kc" aria-hidden="true"></i> Original submission</span><span><i class="rm rm-new" aria-hidden="true"></i> Score under the condition</span></p>
+  <table class="dp" id="cond-t">
+    <caption class="sr">Tasks solved out of {{ f.n_tasks }} by each system under each condition</caption>
+    <thead><tr><th scope="col" class="c-sys">Condition</th><th scope="col" class="c-plot"><span class="sr">Tasks solved out of {{ f.n_tasks }}</span>{{ ev.axis_svg(tk) }}</th>
+      <th scope="col" class="c-v">Solved</th><th scope="col" class="c-v">Change</th></tr></thead>
+    {% for s in study.systems %}{% set j = loop.index0 %}
+    <tbody>
+      <tr class="grp{{ ' first-grp' if loop.first }}"><th scope="colgroup" colspan="4" data-sys="{{ s.id }}" data-pin><span class="nm">{{ s.name }}</span></th></tr>
+      {% for cd in study.conditions if cd.n == f.n_tasks %}{% set x = cd.systems[j] %}{% set b = study.conditions[0].systems[j] %}
+      <tr data-sys="{{ s.id }}"><th scope="row" class="c-sys"><span class="nm">{{ cd.name }}</span></th>
+        <td class="c-plot">{{ ev.lollipop_svg(b.rate, x.rate, tk|map('first')|list) }}</td>
+        <td class="c-v" data-l="Solved"><b>{{ x.k }}</b><span class="of"> of {{ x.n }}</span></td>
+        <td class="c-v" data-l="Change">{{ ('0' if not x.change.net else x.change.net_text) if x.change else 'original' }}</td></tr>
+      {% endfor %}
+    </tbody>
+    {% endfor %}
+  </table>
+{% endcall %}
+
+{% call tablefig(study, 'tab-1') %}
+<div class="table-wrap">
+<table class="ev-tbl stackable wt" aria-labelledby="tab-1-t">
+  <thead><tr><th scope="col">Condition</th><th scope="col" class="num">Tasks</th><th scope="col" class="num">Solved</th><th scope="col" class="num">95% interval</th><th scope="col" class="num">Gained</th><th scope="col" class="num">Lost</th><th scope="col" class="num">p</th></tr></thead>
+  {% for s in study.systems %}{% set j = loop.index0 %}
+  <tbody>
+    <tr class="grp"><th scope="colgroup" colspan="7" data-sys="{{ s.id }}" data-pin><span class="nm">{{ s.name }}</span></th></tr>
+    {% for cd in study.conditions %}{% set x = cd.systems[j] %}
+    <tr data-sys="{{ s.id }}"><th scope="row" data-l="Condition">{{ cd.name }}</th><td class="num" data-l="Tasks">{{ cd.n }}</td><td class="num" data-l="Solved"><b>{{ x.k }}</b></td><td class="num" data-l="95% interval">{{ x.ci_text }}</td>
+      {% if x.change %}<td class="num" data-l="Gained">{{ x.change.gained }}</td><td class="num" data-l="Lost">{{ x.change.lost }}</td><td class="num" data-l="p">{{ x.change.p_text }}</td>
+      {% else %}<td class="num zero" data-l="Gained"></td><td class="num zero" data-l="Lost"></td><td class="num zero" data-l="p"></td>{% endif %}</tr>
+    {% endfor %}
+  </tbody>
+  {% endfor %}
+</table>
+</div>
+{% endcall %}
+
+{% call tablefig(study, 'tab-2') %}
+<div class="table-wrap wt2">
+<table class="ev-tbl shade" aria-labelledby="tab-2-t">
+  <thead><tr><th scope="col">Condition</th><th scope="col" class="num">Solved</th></tr></thead>
+  <tbody>{% for r in fu.results %}<tr><th scope="row">{{ r.name }}</th><td class="num s{{ ev.check_step(r.k, r.n) }}"><b>{{ r.k }}</b> of {{ r.n }}</td></tr>{% endfor %}</tbody>
+</table>
+</div>
+<p class="ev-after">The tasks are {{ fu.tasks|join(', ') }}.</p>
+{% endcall %}

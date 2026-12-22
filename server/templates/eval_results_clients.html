@@ -1,0 +1,43 @@
+{# One model, five clients: the results, in the order of the summary. #}
+{% from "_evals.html" import figure, tablefig, paired_chart, figref with context %}
+{% set f = study.facts %}
+{% set cps = study.checkpoints %}
+{% set order = study.clients|sort(attribute='cells.1.k', reverse=true) %}
+<p class="prose ev-guide">Every client ran both checkpoints of the model, {{ cps[0].name }} (the older) and {{ cps[1].name }} (the newer), on the same {{ f.n_tasks }} tasks.</p>
+
+{% call figure(study, 'fig-1') %}
+  <p class="ev-key"><span><i class="rm rm-old" aria-hidden="true"></i> Older checkpoint</span><span><i class="rm rm-new" aria-hidden="true"></i> Newer checkpoint</span><span><i class="kw" aria-hidden="true"></i> 95% interval</span></p>
+  <table class="dp" id="scores-t">
+    <caption class="sr">Tasks solved out of {{ f.n_tasks }} by each checkpoint in each client, with the 95% interval of the score</caption>
+    <thead><tr><th scope="col" class="c-sys">Client</th><th scope="col" class="c-plot"><span class="sr">Score as a share of the {{ f.n_tasks }} tasks</span>{{ ev.axis_svg() }}</th>
+      <th scope="col" class="c-v">Older</th><th scope="col" class="c-v wide">95% interval</th><th scope="col" class="c-v">Newer</th><th scope="col" class="c-v wide">95% interval</th></tr></thead>
+    <tbody>{% for c in order %}{% set a, b = c.cells %}
+      <tr data-sys="{{ c.id }}"><th scope="row" class="c-sys" data-pin><span class="nm">{{ c.name }}</span></th>
+        <td class="c-plot">{{ ev.dots_svg([(a.rate, a.lo, a.hi, false), (b.rate, b.lo, b.hi, true)]) }}</td>
+        <td class="c-v" data-l="Older">{{ a.k }}<span class="of"> of {{ a.n }}</span></td><td class="c-v wide" data-l="Older, 95% interval">{{ a.ci_text }}</td>
+        <td class="c-v" data-l="Newer"><b>{{ b.k }}</b><span class="of"> of {{ b.n }}</span></td><td class="c-v wide" data-l="Newer, 95% interval">{{ b.ci_text }}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+{% endcall %}
+
+{% call tablefig(study, 'tab-1') %}
+  <p class="ev-key ev-key-marks"><span><i class="fk k-ok" aria-hidden="true"></i> Solved</span><span><i class="fk k-markup" aria-hidden="true"></i> Tool-call markup, no answer</span><span><i class="fk k-context" aria-hidden="true"></i> Out of context</span><span><i class="fk k-wrong" aria-hidden="true"></i> Wrong answer</span></p>
+  <table class="dp" id="ends-t" aria-labelledby="tab-1-t">
+    <caption class="sr">How each answer of each client and checkpoint ended, in counts out of {{ f.n_tasks }}</caption>
+    <thead><tr><th scope="col" class="c-sys">Client and checkpoint</th><th scope="col" class="c-plot noax"><span class="sr">Share of answers by how they ended</span></th>
+      <th scope="col" class="c-v">Solved</th><th scope="col" class="c-v">Wrong answer</th><th scope="col" class="c-v">Markup</th><th scope="col" class="c-v">Out of context</th></tr></thead>
+    <tbody>{% for c in order %}{% for x in c.cells %}
+      <tr data-sys="{{ c.id }}"><th scope="row" class="c-sys"{% if loop.first %} data-pin{% endif %}><span class="nm">{{ c.name }}</span><span class="sub">{{ cps[loop.index0].name.split()[-1] }}</span></th>
+        <td class="c-plot"><div class="fb-track" style="--t:{{ x.n }}" aria-hidden="true">{% for code, kind in (('1', 'ok'), ('T', 'markup'), ('L', 'context'), ('0', 'wrong')) if x.counts[code] %}<span class="fb-seg k-{{ kind }}" style="--n:{{ x.counts[code] }}"></span>{% endfor %}</div></td>
+        <td class="c-v" data-l="Solved"><b>{{ x.counts['1'] }}</b></td><td class="c-v" data-l="Wrong answer">{{ x.counts['0'] }}</td><td class="c-v" data-l="Markup">{{ x.counts['T'] }}</td><td class="c-v" data-l="Out of context">{{ x.counts['L'] }}</td></tr>{% endfor %}{% endfor %}
+    </tbody>
+  </table>
+{% endcall %}
+
+{% call figure(study, 'fig-2') %}
+  {% set rows = [] %}
+  {% for c in order if not c.baseline %}{% for x in c.cells %}{% set v = x.vs_baseline %}
+    {% set _ = rows.append({'name': c.name, 'sub': cps[loop.index0].name.split()[-1], 'sys': c.id, 'gained': v.gained, 'lost': v.lost, 'net': v.net_text, 'p': v.p_text}) %}
+  {% endfor %}{% endfor %}
+  {{ paired_chart(rows, 'Client and checkpoint', 'Tasks each client gained and lost against our own runner, for each checkpoint', 'paired-t') }}
+{% endcall %}

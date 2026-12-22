@@ -1,0 +1,365 @@
+{
+ "study": "workday-3",
+ "unit": "one submission per system per task",
+ "codes": {
+  "1": "every check passed",
+  "0": "delivered, but at least one check failed",
+  "X": "no usable answer: it could not be read, or the program did not return results",
+  "L": "ran out of context before answering"
+ },
+ "tasks": [
+  {
+   "id": "C01",
+   "category": "engineering",
+   "level": 1
+  },
+  {
+   "id": "C02",
+   "category": "engineering",
+   "level": 1
+  },
+  {
+   "id": "C03",
+   "category": "engineering",
+   "level": 2
+  },
+  {
+   "id": "C04",
+   "category": "engineering",
+   "level": 2
+  },
+  {
+   "id": "C05",
+   "category": "engineering",
+   "level": 3
+  },
+  {
+   "id": "C06",
+   "category": "engineering",
+   "level": 3
+  },
+  {
+   "id": "C07",
+   "category": "engineering",
+   "level": 4
+  },
+  {
+   "id": "C08",
+   "category": "engineering",
+   "level": 4
+  },
+  {
+   "id": "C09",
+   "category": "engineering",
+   "level": 5
+  },
+  {
+   "id": "C10",
+   "category": "engineering",
+   "level": 5
+  },
+  {
+   "id": "C11",
+   "category": "engineering",
+   "level": 6
+  },
+  {
+   "id": "C12",
+   "category": "engineering",
+   "level": 6
+  },
+  {
+   "id": "C13",
+   "category": "engineering",
+   "level": 7
+  },
+  {
+   "id": "C14",
+   "category": "engineering",
+   "level": 7
+  },
+  {
+   "id": "C15",
+   "category": "evidence",
+   "level": 1
+  },
+  {
+   "id": "C16",
+   "category": "evidence",
+   "level": 1
+  },
+  {
+   "id": "C17",
+   "category": "evidence",
+   "level": 2
+  },
+  {
+   "id": "C18",
+   "category": "evidence",
+   "level": 2
+  },
+  {
+   "id": "C19",
+   "category": "evidence",
+   "level": 3
+  },
+  {
+   "id": "C20",
+   "category": "evidence",
+   "level": 3
+  },
+  {
+   "id": "C21",
+   "category": "evidence",
+   "level": 4
+  },
+  {
+   "id": "C22",
+   "category": "evidence",
+   "level": 4
+  },
+  {
+   "id": "C23",
+   "category": "evidence",
+   "level": 5
+  },
+  {
+   "id": "C24",
+   "category": "evidence",
+   "level": 5
+  },
+  {
+   "id": "C25",
+   "category": "evidence",
+   "level": 6
+  },
+  {
+   "id": "C26",
+   "category": "evidence",
+   "level": 6
+  },
+  {
+   "id": "C27",
+   "category": "evidence",
+   "level": 7
+  },
+  {
+   "id": "C28",
+   "category": "evidence",
+   "level": 7
+  },
+  {
+   "id": "C29",
+   "category": "evidence",
+   "level": 8
+  },
+  {
+   "id": "C30",
+   "category": "evidence",
+   "level": 8
+  },
+  {
+   "id": "C31",
+   "category": "mail",
+   "level": 1
+  },
+  {
+   "id": "C32",
+   "category": "mail",
+   "level": 1
+  },
+  {
+   "id": "C33",
+   "category": "mail",
+   "level": 2
+  },
+  {
+   "id": "C34",
+   "category": "mail",
+   "level": 2
+  },
+  {
+   "id": "C35",
+   "category": "mail",
+   "level": 3
+  },
+  {
+   "id": "C36",
+   "category": "mail",
+   "level": 3
+  },
+  {
+   "id": "C37",
+   "category": "mail",
+   "level": 4
+  },
+  {
+   "id": "C38",
+   "category": "mail",
+   "level": 4
+  },
+  {
+   "id": "C39",
+   "category": "mail",
+   "level": 5
+  },
+  {
+   "id": "C40",
+   "category": "mail",
+   "level": 5
+  },
+  {
+   "id": "C41",
+   "category": "planning",
+   "level": 1
+  },
+  {
+   "id": "C42",
+   "category": "planning",
+   "level": 1
+  },
+  {
+   "id": "C43",
+   "category": "planning",
+   "level": 2
+  },
+  {
+   "id": "C44",
+   "category": "planning",
+   "level": 2
+  },
+  {
+   "id": "C45",
+   "category": "planning",
+   "level": 3
+  },
+  {
+   "id": "C46",
+   "category": "planning",
+   "level": 3
+  },
+  {
+   "id": "C47",
+   "category": "planning",
+   "level": 4
+  },
+  {
+   "id": "C48",
+   "category": "planning",
+   "level": 4
+  },
+  {
+   "id": "C49",
+   "category": "planning",
+   "level": 5
+  },
+  {
+   "id": "C50",
+   "category": "planning",
+   "level": 5
+  },
+  {
+   "id": "C51",
+   "category": "planning",
+   "level": 6
+  },
+  {
+   "id": "C52",
+   "category": "planning",
+   "level": 6
+  }
+ ],
+ "systems": [
+  {
+   "id": "gpt-6-3-astra",
+   "name": "GPT-6.3 Astra",
+   "run": "client",
+   "added": "2026-12-18",
+   "outcomes": "1111111111111111111111111111111111111111111111111111"
+  },
+  {
+   "id": "gemini-4-neon-high",
+   "name": "Gemini 4 Neon High",
+   "run": "client",
+   "added": "2026-12-18",
+   "outcomes": "1111111111111111111111111111111111111111111111111111"
+  },
+  {
+   "id": "claude-fable-5-2",
+   "name": "Claude Fable 5.2",
+   "run": "client",
+   "added": "2026-12-18",
+   "outcomes": "1111111111111111111111111111111111111111111111111111"
+  },
+  {
+   "id": "gemini-helium-high",
+   "name": "Gemini Helium High",
+   "run": "client",
+   "added": "2026-12-19",
+   "outcomes": "1111111111111111111111111111111111111111111111111111"
+  },
+  {
+   "id": "claude-opus-5-5",
+   "name": "Claude Opus 5.5",
+   "run": "client",
+   "added": "2026-12-18",
+   "outcomes": "1111111111111111111110111111101111011111111111111111"
+  },
+  {
+   "id": "claude-sonnet-5-5",
+   "name": "Claude Sonnet 5.5",
+   "run": "client",
+   "added": "2026-12-18",
+   "outcomes": "11111111011101111111111011110111111X1111111111111111"
+  },
+  {
+   "id": "gemini-4-hydrogen-high",
+   "name": "Gemini 4 Hydrogen High",
+   "run": "client",
+   "added": "2026-12-18",
+   "outcomes": "1111111010101111111111111111111111011111111111111110"
+  },
+  {
+   "id": "deepseek-v4-1-flash-1214",
+   "name": "DeepSeek V4.1 Flash 1214",
+   "run": "local",
+   "added": "2026-12-18",
+   "outcomes": "1111111110111011101110111111111111100111111111111111"
+  },
+  {
+   "id": "mistral-5-flash-preview",
+   "name": "Mistral 5 Flash Preview",
+   "run": "local",
+   "added": "2026-12-18",
+   "outcomes": "110011000X01XX11110111111111101111001111111111111111"
+  },
+  {
+   "id": "muse-glimmer-1-5-30b-bf16",
+   "name": "Muse Glimmer 1.5 30B BF16",
+   "run": "local",
+   "added": "2026-12-19",
+   "outcomes": "1111111000000011111111011011111111000011111111111111"
+  },
+  {
+   "id": "deepseek-v4-1-flash-1017",
+   "name": "DeepSeek V4.1 Flash 1017",
+   "run": "local",
+   "added": "2026-12-18",
+   "outcomes": "0010010000100011111001011111111111010111111111111111"
+  },
+  {
+   "id": "qwen4-35b-a3b-mxfp8",
+   "name": "Qwen4-35B-A3B MXFP8",
+   "run": "local",
+   "added": "2026-12-18",
+   "outcomes": "L000000000000011100100001L100X0111011001111011110100"
+  },
+  {
+   "id": "hydra-1-flash",
+   "name": "Hydra 1 Flash",
+   "run": "local",
+   "added": "2026-12-19",
+   "outcomes": "000001X00000001011010000X000001111111000100010000010"
+  }
+ ]
+}
