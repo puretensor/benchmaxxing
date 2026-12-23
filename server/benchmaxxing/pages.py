@@ -260,7 +260,10 @@ def board_page(req, home):
                          "and energy, computed from full token traces.")
     page = page_meta(req, ctx, title, desc, path, "board",
                      params={"scene": scene if scene != queries.DEFAULT_SCENE else None})
-    return respond(req, "board.html", {"page": page, "view": view, "is_home": home, "board_chart": bchart, "labelled": queries.CHART_SERIES,
+    # The home page says that the evaluations exist. The first main study is the newest. A broken data file only drops the strip.
+    ev = ctx.evals.get()[0] if home else None
+    return respond(req, "board.html", {"page": page, "view": view, "is_home": home, "study": ev["index"]["main"][0] if ev else None,
+                                       "study_count": len(ev["studies"]) if ev else 0, "board_chart": bchart, "labelled": queries.CHART_SERIES,
                                        "at_agents": selected_agents, "fallback": fallback, "elsewhere": elsewhere, "unknown_filters": unknown,
                                        "limit": limit, "page_size": BOARD_PAGE, "replay": view["leader"] if home else None, "capture": False,
                                        "how_checked": {"intro": mv["checks_intro"], "hard": mv["hard_checks"],

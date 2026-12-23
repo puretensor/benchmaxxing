@@ -35,6 +35,19 @@
 {% elif sc.agents == 1 %}{% set prefix = 'With one agent' %}
 {% else %}{% set prefix = 'With ' ~ sc.agents ~ ' agents at once' %}{% endif %}
 
+{% if study %}
+{# The way in to the evaluations for someone who does not know they exist: the newest main study, from its own data. #}
+<aside class="wrap study-in" aria-labelledby="study-in-h">
+  <div class="si">
+    <p class="si-k">Model evaluations</p>
+    <div class="si-t">
+      <h2 id="study-in-h"><a href="{{ study.path }}">{{ study.name }}</a></h2>
+      <p><b>{{ study.question }}</b> {{ study.finding }}{% if study.caution %} {{ study.caution }}{% endif %}</p>
+    </div>
+    <p class="si-l"><a href="{{ study.path }}" aria-label="Read the study: {{ study.name }}">Read the study</a> <a href="/evaluations">All {{ study_count }} studies</a></p>
+  </div>
+</aside>
+{% endif %}
 <div class="wrap board" id="board" data-morph data-path="{{ path }}" data-scene="{{ sc.id }}" data-best="{{ 1 if f.best else 0 }}">
 
   <section class="answer" aria-labelledby="answer-h">

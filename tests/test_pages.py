@@ -149,6 +149,16 @@ def test_home_has_the_replay_and_board_does_not(client, seeded):
     assert 'id="replay"' not in client.get("/board").text
 
 
+def test_home_leads_to_the_newest_study_and_board_does_not_repeat_it(client, seeded):
+    t = client.get("/").text
+    block = t.split('class="wrap study-in"')[1].split("</aside>")[0]
+    assert t.index("study-in") < t.index('id="board"')                       # above the speed result, outside the part that filters replace
+    n = len({m for m in re.findall(r'href="/evaluations/([a-z0-9-]+)"', client.get("/evaluations").text)})
+    assert block.count('href="/evaluations/workday-100"') == 2 and 'href="/evaluations"' in block and f"All {n} studies" in block
+    assert "33 of 48" in block and "not a ranking of intelligence" in block   # a score never stands without what it means
+    assert "study-in" not in client.get("/board").text
+
+
 def test_capture_mode_hides_the_chrome_and_keeps_the_replay_target(client, seeded):
     t = client.get("/run/r1?capture=1&scene=c8").text
     assert '<body class="capture">' in t and "<header" not in t and "<footer" not in t
