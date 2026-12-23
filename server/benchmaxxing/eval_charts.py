@@ -12,8 +12,8 @@ def pc(x):
 
 def forest_svg(s, boot=True):
     """The plot cell of one system in an interval plot: grid lines, the ceiling, the 95% interval as a thick line, the
-    group-resampling interval (when there is one) as a thin line below it, and the score as a circle (our own GPUs) or an
-    open square (a vendor's client). `s` is a system of a study view."""
+    group-resampling interval (when there is one) as a thin line below it, and the score as a circle (our own GPUs), an
+    open square (a vendor's client) or an open diamond (a vendor's API). `s` is a system of a study view."""
     h = 28 if boot else 22
     y = 9 if boot else 11
     out = ['<svg class="fp" width="100%%" height="%d" aria-hidden="true" focusable="false">' % h]
@@ -25,7 +25,7 @@ def forest_svg(s, boot=True):
         b = s["bootstrap"]
         out.append('<line class="b" x1="%s" x2="%s" y1="%d" y2="%d"/>' % (pc(b["lo"]), pc(b["hi"]), y + 11, y + 11))
         out += ['<line class="bc" x1="%s" x2="%s" y1="%d" y2="%d"/>' % (pc(x), pc(x), y + 8, y + 14) for x in (b["lo"], b["hi"])]
-    shape = '<circle r="5.5"/>' if s["run"] == "local" else '<rect x="-4.75" y="-4.75" width="9.5" height="9.5"/>'
+    shape = {"local": '<circle r="5.5"/>', "api": '<path d="M0 -6.5 6.5 0 0 6.5 -6.5 0Z"/>'}.get(s["run"], '<rect x="-4.75" y="-4.75" width="9.5" height="9.5"/>')
     out.append('<svg class="pt pt-%s" x="%s" y="%d" overflow="visible">%s</svg>' % (escape(s["run"]), pc(s["rate"]), y, shape))
     out.append("</svg>")
     return Markup("".join(out))

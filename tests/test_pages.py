@@ -9,7 +9,7 @@ import pytest
 from benchmaxxing import pages
 from support import seed
 
-PAGES = ["/", "/board", "/compare", "/submit", "/method", "/evaluations", "/evaluations/workday-3"]
+PAGES = ["/", "/board", "/compare", "/submit", "/method", "/evaluations", "/evaluations/workday-3", "/evaluations/workday-100"]
 
 
 @pytest.fixture

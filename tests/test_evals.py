@@ -164,6 +164,29 @@ def test_no_em_dashes_or_private_paths_in_the_view_and_content(built):
     assert "\u2014" not in text and PRIVATE[0] not in text and PRIVATE[1] not in text
 
 
+def test_workday_100_claims_hold_in_the_data(built):
+    v, d = built["studies"]["workday-100"], raw("workday-100")
+    f, old = v["facts"], {s["id"]: s["k"] for s in built["studies"]["workday-3"]["systems"]}
+    assert [t["id"] for t in d["tasks"]] == [f"C{i}" for i in range(53, 101)] and len(d["systems"]) == 6 and f["attempts"] == 288
+    assert v["groups"] == {"count": 8, "size": 6} and v["levels"] == [] and v["ceiling"]["systems"] == 0          # nobody solved them all
+    assert f["k"]["claude-opus-5-6"] == 33 and f["k"]["gemini-4-neon-high"] == 31 and f["k"]["gpt-6-3-astra"] == 2 and f["k"]["deepseek-v4-1-flash-1214"] == 0
+    assert (f["first"], f["second"], f["p12_a"], f["p12_b"], f["p12_differ"]) == ("Claude Opus 5.6", "Gemini 4 Neon High", 7, 5, False)
+    assert f["nobody"] == sum(all(s["outcomes"][t] != "1" for s in d["systems"]) for t in range(48))
+    assert all(old[i] == 52 for i in ("gpt-6-3-astra", "gemini-4-neon-high", "claude-fable-5-2"))                # what the summary says of Workday 3
+    assert [x["id"] for x in v["toc"]][:2] == ["measures", "summary"] and "not of intelligence" in v["measures"]["lead"]      # said before any score
+    assert "not a ranking of intelligence" in v["figures"][0]["caption"] and "not a ranking of intelligence" in v["caution"]     # and next to both charts
+    assert f["limit"]["claude-fable-5-2"] > f["wrong"]["claude-fable-5-2"]                                       # "mostly ran out of room"
+    fable = next(s for s in d["systems"] if s["id"] == "claude-fable-5-2")["outcomes"]
+    assert f["k"]["claude-fable-5-2"] + 3 == 17 and all(fable[i - 53] == "M" for i in (61, 73, 77))               # right only after its limit, so not counted
+    assert all(s["outcomes"][61 - 53] != "1" for s in d["systems"])                                              # C61 is one of the tasks solved by none
+    caps = {s["id"]: s["output_limit"] for s in d["systems"]}
+    assert caps["gemini-4-neon-high"] > 3 * caps["claude-opus-5-6"] == 3 * caps["claude-fable-5-2"] == 384_000
+    assert all(set(w) == {"id", "outcomes", "median_output_tokens"} for w in d["with_code"])
+    assert all(f["code_k"][i] > 40 and f["k"][i] == 0 for i in ("deepseek-v4-1-flash-1214", "grok-4-7"))            # "solved none on their own", "most of the failures go away"
+    assert all("1" in {w["outcomes"][t] for w in d["with_code"]} for t in range(48))                             # "every task was solved by at least one of the two"
+    assert set(d) == {"study", "unit", "codes", "tasks", "systems", "with_code", "with_code_codes"} and all(set(t) == {"id", "category", "level"} for t in d["tasks"])   # nothing of the private tasks
+
+
 # ---------------------------------------------------------------- bad data
 def write(tmp_path, study, edit):
     for p in DATA.glob("*.json"):
@@ -186,13 +209,20 @@ def set_(path, value):
 BAD = [
     ("workday-3", set_(["systems", 0, "outcomes"], "1" * 51), "expected 52 outcomes"),
     ("workday-3", set_(["systems", 0, "outcomes"], "1" * 51 + "Q"), "unknown outcome 'Q'"),
-    ("workday-3", set_(["systems", 0, "run"], "Local"), 'run must be "local" or "client"'),
+    ("workday-3", set_(["systems", 0, "run"], "Local"), 'run must be "local", "client" or "api"'),
     ("workday-3", set_(["systems", 0, "added"], "18 Dec"), "added must be a date"),
     ("workday-3", lambda d: d["systems"].append(d["systems"].pop(0)), "above"),
     ("workday-3", lambda d: d["systems"][1].update(id=d["systems"][0]["id"]), "ids must be unique"),
     ("workday-3", set_(["tasks", 3, "category"], "cooking"), "known category"),
     ("workday-3", set_(["study"], "scheduling"), "the file says study 'scheduling'"),
     ("workday-3", lambda d: d["systems"][0].update(name="\ud83d"), "surrogates|cannot|encode"),
+    ("workday-100", set_(["systems", 0, "outcomes"], "1" * 47), "expected 48 outcomes"),
+    ("workday-100", set_(["systems", 0, "outcomes"], "X" * 48), "unknown outcome 'X'"),
+    ("workday-100", set_(["systems", 0, "output_limit"], 1000), "median_output_tokens does not fit"),
+    ("workday-100", set_(["systems", 0, "solved_past_128k"], 49), "solved_past_128k does not fit"),
+    ("workday-100", set_(["with_code", 0, "outcomes"], "1" * 47), "expected 48 outcomes"),
+    ("workday-100", set_(["with_code", 0, "outcomes"], "M" * 48), "unknown outcome 'M'"),
+    ("workday-100", set_(["with_code", 0, "id"], "someone-else"), "is not a system of this study"),
     ("scheduling", set_(["systems", 0, "checks", 0], 25), "0 to 24"),
     ("scheduling", set_(["systems", 0, "checks", 0], 24.0), "0 to 24"),
     ("scheduling", set_(["systems", 0, "ends", 0], "crashed"), "unknown ending"),
@@ -209,6 +239,19 @@ BAD = [
     ("wording", set_(["follow_up", "results", 0, 1], 9), "does not fit"),
     ("wording", set_(["conditions", 5, "tasks", 0], "Z99"), "not in the original"),
 ]
+
+
+def test_the_run_with_code_is_shown_but_enters_no_score(client):
+    d = raw("workday-100")
+    for w in d["with_code"]:
+        w["outcomes"] = "0" * 48
+    import benchmaxxing.evals as E
+    import benchmaxxing.evals_content as C
+    a, b = E.workday_100(raw("workday-100"), C.STUDIES["workday-100"]), E.workday_100(d, C.STUDIES["workday-100"])
+    assert {k: v for k, v in a.items() if k not in ("with_code", "facts")} == {k: v for k, v in b.items() if k not in ("with_code", "facts")}
+    assert [r["k"] for r in b["with_code"]] == [0] * len(d["with_code"])
+    page = client.get("/evaluations/workday-100").text
+    assert 'id="tab-3"' in page and "count in no score, chart or test above" in page
 
 
 @pytest.mark.parametrize("study,edit,message", BAD, ids=[f"{b[0]}-{i}" for i, b in enumerate(BAD)])
@@ -291,7 +334,7 @@ def test_json_is_the_file_unchanged(client):
 
 
 def test_csv_has_one_row_per_attempt_and_downloads(client):
-    expect = {"workday-3": 676, "scheduling": 144, "checkpoint-update": 516 + 16, "clients": 400, "wording": 146}
+    expect = {"workday-3": 676, "workday-100": 288, "scheduling": 144, "checkpoint-update": 516 + 16, "clients": 400, "wording": 146}
     for sid, n in expect.items():
         r = client.get(f"/evaluations/{sid}.csv")
         assert r.status_code == 200 and r.headers["content-type"].startswith("text/csv")
@@ -376,7 +419,7 @@ def test_forest_axis_and_histogram_svg(built):
 
 
 def test_study_pages_carry_the_figures_the_summary_points_to(client):
-    for sid in ("workday-3", "scheduling"):
+    for sid in ("workday-3", "workday-100", "scheduling"):
         t = client.get("/evaluations/" + sid).text
         for fid in re.findall(r'<a class="figref" href="#([a-z0-9-]+)"', t):
             assert f'id="{fid}"' in t, (sid, fid)

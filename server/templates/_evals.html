@@ -45,15 +45,16 @@
 </nav>
 {% endmacro %}
 
-{# The mark for how a system was run: a filled circle for our own GPUs, an open square for a vendor's client. #}
-{% macro runmark(run) %}<span class="rm rm-{{ run }}" role="img" aria-label="{{ 'Ran on our own GPUs' if run == 'local' else 'Ran in a vendor\'s client' }}"></span>{% endmacro %}
+{# The mark for how a system was run: a filled circle for our own GPUs, an open square for a vendor's client, an open diamond for a vendor's API. #}
+{% macro runmark(run) %}<span class="rm rm-{{ run }}" role="img" aria-label="{{ {'local': 'Ran on our own GPUs', 'client': 'Ran in a vendor\'s client', 'api': 'Ran through a vendor\'s API'}[run] }}"></span>{% endmacro %}
 
-{# The key above a plot: only the marks that are in it. runs: 'local' and/or 'client'; intervals: the 95% interval and the dashed line;
+{# The key above a plot: only the marks that are in it. runs: 'local', 'client' and 'api'; intervals: the 95% interval and the dashed line;
    boot: the group-resampling interval. #}
 {% macro run_key(runs=['local', 'client'], intervals=true, boot=true) %}
 <p class="ev-key">
   {% if 'local' in runs %}<span><i class="rm rm-local" aria-hidden="true"></i> Our own GPUs</span>{% endif %}
   {% if 'client' in runs %}<span><i class="rm rm-client" aria-hidden="true"></i> A vendor's client</span>{% endif %}
+  {% if 'api' in runs %}<span><i class="rm rm-api" aria-hidden="true"></i> A vendor's API</span>{% endif %}
   {% if intervals %}<span><i class="kw" aria-hidden="true"></i> 95% interval</span>{% if boot %}<span><i class="kb" aria-hidden="true"></i> Group resampling</span>{% endif %}<span><i class="kc" aria-hidden="true"></i> All tasks solved</span>{% endif %}
 </p>
 {% endmacro %}
@@ -120,7 +121,7 @@
 {# Every attempt: tasks down the side, systems across, one mark each. Each cell says in words what happened, for a screen reader and the tooltip. #}
 {% macro attempts_matrix(study, chosen=[]) %}
 {% set m = study.matrix %}
-{% set said = {'solved': 'solved', 'failed': 'delivered, at least one check failed', 'unusable': 'no usable answer', 'context': 'ran out of context'} %}
+{% set said = {'solved': 'solved', 'failed': 'delivered, at least one check failed', 'unusable': 'no usable answer', 'context': 'ran out of context', 'limit': 'stopped at the output limit'} %}
 <p class="ev-key ev-key-marks">{% for l in study.codes %}<span><i class="cm s-{{ l.state }}" aria-hidden="true"></i> {{ l.text }}</span>{% endfor %}</p>
 <table class="mx" id="matrix-t" data-grid>
   <caption class="sr">Outcome of every attempt: one row for each of the {{ study.facts.n_tasks }} tasks, one column for each of the {{ study.facts.n_systems }} systems</caption>
@@ -131,7 +132,7 @@
   </tr></thead>
   {% for cat in m.categories %}
   <tbody>
-    <tr class="cat"><th scope="colgroup" colspan="{{ m.systems|length + 3 }}">{{ cat.name }} <span>{{ cat.rows|length }} tasks, {{ cat.rows[-1].level }} levels</span></th></tr>
+    <tr class="cat"><th scope="colgroup" colspan="{{ m.systems|length + 3 }}">{{ cat.name }} <span>{{ cat.rows|length }} tasks, {{ cat.levels }} levels</span></th></tr>
     {% for r in cat.rows %}
     <tr{% if loop.first or loop.previtem.level != r.level %} class="lv"{% endif %}>
       <th scope="row" class="c-id">{{ r.id }}</th><td class="c-lv">{{ r.level }}</td>
@@ -148,7 +149,7 @@
 {# Which differences hold up: the matrix of paired comparisons. `noun` is "tasks" or "programs". #}
 {% macro pairs(study, chosen=[], noun='tasks') %}
 {% set pw = study.pairwise %}
-{% set many = pw.systems|length > 6 %}
+{% set many = pw.systems|length > 5 %}
 <p class="ev-key ev-key-marks">
   <span><i class="pk up" aria-hidden="true"></i> Row system ahead, holds after adjustment</span>
   <span><i class="pk dn" aria-hidden="true"></i> Column system ahead, holds after adjustment</span>

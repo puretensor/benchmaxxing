@@ -1,4 +1,4 @@
-{# /evaluations: what these tests are, the two main studies as real previews, the supporting studies, how to read them. #}
+{# /evaluations: what these tests are, the main studies as real previews, the supporting studies, how to read them. #}
 {% extends "base.html" %}
 {% from "_evals.html" import forest, run_key with context %}
 {% block head %}<link rel="stylesheet" href="{{ asset('css/doc.css') }}"><link rel="stylesheet" href="{{ asset('css/evals.css') }}">{% endblock %}
@@ -25,14 +25,14 @@
     <figure class="ev-study-fig fig" aria-label="{{ s.name }}: tasks solved by each system" aria-describedby="{{ s.id }}-c">
       {{ run_key(s.systems|map(attribute='run')|unique|list, true, false) }}
       {{ forest({'systems': s.systems, 'ceiling': s.ceiling, 'name': s.name}, compact=true, id='ix-' ~ s.id) }}
-      <figcaption id="{{ s.id }}-c">Tasks solved out of {{ s.ceiling.tasks }}, with the 95% interval of each score.</figcaption>
+      <figcaption id="{{ s.id }}-c">Tasks solved out of {{ s.ceiling.tasks }}, with the 95% interval of each score.{% if s.caution %} {{ s.caution }}{% endif %}</figcaption>
     </figure>
   </section>
   {% endfor %}
 
   <section class="ev-support" id="supporting" aria-labelledby="supporting-h">
     <h2 id="supporting-h">Supporting studies</h2>
-    <p class="prose">Shorter follow-ups to the two main evaluations. Each has its own figures, methods, limits and data.</p>
+    <p class="prose">Shorter follow-ups to the main evaluations. Each has its own figures, methods, limits and data.</p>
     <ul>{% for s in view.supporting %}
       <li id="{{ s.id }}"><div><h3><a href="{{ s.path }}">{{ s.name }}</a></h3><p class="ev-sq">{{ s.question }}</p></div>
         <div><p class="ev-sf">{{ s.finding }}</p>
