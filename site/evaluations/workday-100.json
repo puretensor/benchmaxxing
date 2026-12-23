@@ -1,0 +1,330 @@
+{
+ "study": "workday-100",
+ "unit": "one submission per system per task",
+ "codes": {
+  "1": "every part right",
+  "0": "answered, but at least one part was wrong",
+  "M": "stopped at the output limit before answering"
+ },
+ "tasks": [
+  {
+   "id": "C53",
+   "category": "replay",
+   "level": 1
+  },
+  {
+   "id": "C54",
+   "category": "replay",
+   "level": 1
+  },
+  {
+   "id": "C55",
+   "category": "replay",
+   "level": 2
+  },
+  {
+   "id": "C56",
+   "category": "replay",
+   "level": 2
+  },
+  {
+   "id": "C57",
+   "category": "replay",
+   "level": 3
+  },
+  {
+   "id": "C58",
+   "category": "replay",
+   "level": 3
+  },
+  {
+   "id": "C59",
+   "category": "book",
+   "level": 1
+  },
+  {
+   "id": "C60",
+   "category": "book",
+   "level": 1
+  },
+  {
+   "id": "C61",
+   "category": "book",
+   "level": 2
+  },
+  {
+   "id": "C62",
+   "category": "book",
+   "level": 2
+  },
+  {
+   "id": "C63",
+   "category": "book",
+   "level": 3
+  },
+  {
+   "id": "C64",
+   "category": "book",
+   "level": 3
+  },
+  {
+   "id": "C65",
+   "category": "ledger",
+   "level": 1
+  },
+  {
+   "id": "C66",
+   "category": "ledger",
+   "level": 1
+  },
+  {
+   "id": "C67",
+   "category": "ledger",
+   "level": 2
+  },
+  {
+   "id": "C68",
+   "category": "ledger",
+   "level": 2
+  },
+  {
+   "id": "C69",
+   "category": "ledger",
+   "level": 3
+  },
+  {
+   "id": "C70",
+   "category": "ledger",
+   "level": 3
+  },
+  {
+   "id": "C71",
+   "category": "buffer",
+   "level": 1
+  },
+  {
+   "id": "C72",
+   "category": "buffer",
+   "level": 1
+  },
+  {
+   "id": "C73",
+   "category": "buffer",
+   "level": 2
+  },
+  {
+   "id": "C74",
+   "category": "buffer",
+   "level": 2
+  },
+  {
+   "id": "C75",
+   "category": "buffer",
+   "level": 3
+  },
+  {
+   "id": "C76",
+   "category": "buffer",
+   "level": 3
+  },
+  {
+   "id": "C77",
+   "category": "patches",
+   "level": 1
+  },
+  {
+   "id": "C78",
+   "category": "patches",
+   "level": 1
+  },
+  {
+   "id": "C79",
+   "category": "patches",
+   "level": 2
+  },
+  {
+   "id": "C80",
+   "category": "patches",
+   "level": 2
+  },
+  {
+   "id": "C81",
+   "category": "patches",
+   "level": 3
+  },
+  {
+   "id": "C82",
+   "category": "patches",
+   "level": 3
+  },
+  {
+   "id": "C83",
+   "category": "quorum",
+   "level": 1
+  },
+  {
+   "id": "C84",
+   "category": "quorum",
+   "level": 1
+  },
+  {
+   "id": "C85",
+   "category": "quorum",
+   "level": 2
+  },
+  {
+   "id": "C86",
+   "category": "quorum",
+   "level": 2
+  },
+  {
+   "id": "C87",
+   "category": "quorum",
+   "level": 3
+  },
+  {
+   "id": "C88",
+   "category": "quorum",
+   "level": 3
+  },
+  {
+   "id": "C89",
+   "category": "mandate",
+   "level": 1
+  },
+  {
+   "id": "C90",
+   "category": "mandate",
+   "level": 1
+  },
+  {
+   "id": "C91",
+   "category": "mandate",
+   "level": 2
+  },
+  {
+   "id": "C92",
+   "category": "mandate",
+   "level": 2
+  },
+  {
+   "id": "C93",
+   "category": "mandate",
+   "level": 2
+  },
+  {
+   "id": "C94",
+   "category": "mandate",
+   "level": 2
+  },
+  {
+   "id": "C95",
+   "category": "rota",
+   "level": 1
+  },
+  {
+   "id": "C96",
+   "category": "rota",
+   "level": 1
+  },
+  {
+   "id": "C97",
+   "category": "rota",
+   "level": 2
+  },
+  {
+   "id": "C98",
+   "category": "rota",
+   "level": 2
+  },
+  {
+   "id": "C99",
+   "category": "rota",
+   "level": 3
+  },
+  {
+   "id": "C100",
+   "category": "rota",
+   "level": 3
+  }
+ ],
+ "systems": [
+  {
+   "id": "claude-opus-5-6",
+   "name": "Claude Opus 5.6",
+   "run": "api",
+   "added": "2026-12-23",
+   "outcomes": "110100110110111101111001110110111110101100111101",
+   "output_limit": 128000,
+   "median_output_tokens": 55445,
+   "solved_past_128k": 0
+  },
+  {
+   "id": "gemini-4-neon-high",
+   "name": "Gemini 4 Neon High",
+   "run": "api",
+   "added": "2026-12-23",
+   "outcomes": "110000110110011000111101111111110100111110101101",
+   "output_limit": 458752,
+   "median_output_tokens": 152450,
+   "solved_past_128k": 17
+  },
+  {
+   "id": "claude-fable-5-2",
+   "name": "Claude Fable 5.2",
+   "run": "client",
+   "added": "2026-12-23",
+   "outcomes": "1MMMMM01MMMM11MMMM11MMMMM1MMMMM011MM01101010M1MM",
+   "output_limit": 128000,
+   "median_output_tokens": 128000,
+   "solved_past_128k": 0
+  },
+  {
+   "id": "gpt-6-3-astra",
+   "name": "GPT-6.3 Astra",
+   "run": "client",
+   "added": "2026-12-23",
+   "outcomes": "000000000000100000010000000000000000000000000000",
+   "output_limit": null,
+   "median_output_tokens": 25342,
+   "solved_past_128k": 0
+  },
+  {
+   "id": "deepseek-v4-1-flash-1214",
+   "name": "DeepSeek V4.1 Flash 1214",
+   "run": "local",
+   "added": "2026-12-23",
+   "outcomes": "00M0M000000M00000M0000000000000MM0M00M0MM0000M00",
+   "output_limit": 1048576,
+   "median_output_tokens": 184756,
+   "solved_past_128k": 0
+  },
+  {
+   "id": "grok-4-7",
+   "name": "Grok 4.7",
+   "run": "client",
+   "added": "2026-12-23",
+   "outcomes": "000000000000000000000000000000000000000000000000",
+   "output_limit": null,
+   "median_output_tokens": 158714,
+   "solved_past_128k": 0
+  }
+ ],
+ "with_code": [
+  {
+   "id": "deepseek-v4-1-flash-1214",
+   "outcomes": "11111111111111L1111111111111111101101L1LL1111111",
+   "median_output_tokens": 79134
+  },
+  {
+   "id": "grok-4-7",
+   "outcomes": "111111111101111111111111001101111111111111111111",
+   "median_output_tokens": 88006
+  }
+ ],
+ "with_code_codes": {
+  "1": "every part right",
+  "0": "answered, but at least one part was wrong",
+  "L": "ran out of time, calls or room before answering"
+ }
+}

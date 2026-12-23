@@ -9,7 +9,7 @@ import urllib.request
 from playwright.sync_api import sync_playwright
 
 B = sys.argv[1].rstrip("/")
-STUDIES = ["workday-3", "scheduling", "checkpoint-update", "clients", "wording"]
+STUDIES = ["workday-3", "workday-100", "scheduling", "checkpoint-update", "clients", "wording"]
 PAGES = ["/evaluations"] + ["/evaluations/" + s for s in STUDIES]
 WIDTHS = (320, 390, 768, 1440)
 AXIS_WIDTHS = (320, 390, 480, 600, 768, 1024, 1440)
@@ -23,7 +23,7 @@ def watch(pg, errs):
 
 def links_resolve(pg):
     """Ids that the in-page links of the page point at but the page does not have."""
-    return pg.evaluate("""() => [...document.querySelectorAll('.ev-toc a[href^="#"], a.figref, .ev-sum a[href^="#"], .ev-limits a[href^="#"]')]
+    return pg.evaluate("""() => [...document.querySelectorAll('.ev-toc a[href^="#"], a.figref, #measures a[href^="#"], .ev-sum a[href^="#"], .ev-limits a[href^="#"]')]
         .map(a => a.hash.slice(1)).filter(id => !document.getElementById(id))""")
 
 
@@ -165,7 +165,7 @@ def run(pw):
     nj = b.new_context(viewport={"width": 1440, "height": 900}, java_script_enabled=False)
     p3 = nj.new_page()
     out["compare"] = {}
-    for sid in ("workday-3", "scheduling"):
+    for sid in ("workday-3", "workday-100", "scheduling"):
         p3.goto(B + "/evaluations/" + sid)
         opts = p3.eval_on_selector_all("select[name=a] option", "os => os.map(o => [o.value, o.textContent])")
         a, bb = opts[1], opts[3]

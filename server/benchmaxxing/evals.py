@@ -12,12 +12,14 @@ from itertools import combinations
 from . import evals_content as C
 from . import evals_stats as S
 
-ORDER = ("workday-3", "scheduling", "checkpoint-update", "clients", "wording")
+ORDER = ("workday-3", "workday-100", "scheduling", "checkpoint-update", "clients", "wording")
 PROGRAM_CHECKS = 24
-RUNS = {"local": "Our own GPUs", "client": "A vendor's client"}
+RUNS = {"local": "Our own GPUs", "client": "A vendor's client", "api": "A vendor's API"}
+PAIRED = ("workday-3", "workday-100", "scheduling")   # studies with the two-system comparison
 DATE = re.compile(r"\d{4}-\d{2}-\d{2}$")
 NEAR = 18   # checks passed, of 24, that the text calls close
-STATES = {"1": "solved", "0": "failed", "X": "unusable", "T": "unusable", "L": "context"}
+STATES = {"1": "solved", "0": "failed", "X": "unusable", "T": "unusable", "L": "context", "M": "limit"}
+PAST = 128_000   # the smallest output limit any system had, in tokens
 
 
 # ---------------------------------------------------------------- small helpers
@@ -99,7 +101,7 @@ def check_systems(study, systems, kind=True):
     for s in systems:
         need(study, isinstance(s.get("name"), str) and s["name"], f'{s.get("id")}: a system needs a name')
         if kind:
-            need(study, s.get("run") in RUNS, f'{s["name"]}: run must be "local" or "client", not {s.get("run")!r}')
+            need(study, s.get("run") in RUNS, f'{s["name"]}: run must be "local", "client" or "api", not {s.get("run")!r}')
             need(study, is_date(s.get("added")), f'{s["name"]}: added must be a date like 2026-12-18')
 
 
@@ -199,7 +201,7 @@ def difficulty(solved, refs, runs):
     by = [sum(s[t] for s in solved) for t in range(len(refs))]
     bins = [{"solved_by": k, "tasks": by.count(k), "ids": [refs[t]["id"] for t in range(len(refs)) if by[t] == k]} for k in range(n + 1)]
     subsets = {}
-    for kind in ("client", "local"):
+    for kind in ("client", "api", "local"):
         idx = [i for i, r in enumerate(runs) if r == kind]
         if idx:
             subsets[kind] = {"systems": len(idx), "missed_any": sum(1 for t in range(len(refs)) if not all(solved[i][t] for i in idx)),
@@ -208,10 +210,13 @@ def difficulty(solved, refs, runs):
             "informative": sum(0 < x < n for x in by), "solved_by_all": by.count(n), "solved_by_none": by.count(0), "by_run": subsets}
 
 
-# ---------------------------------------------------------------- Workday 3
+# ---------------------------------------------------------------- Workday 3 and Workday 100
 def workday(d, c):
-    st = "workday-3"
+    """Tasks in categories and levels, one outcome letter per system and task. The groups that are resampled are the pairs at one
+    level of one category, or whole categories when the study says `"group_by": "category"`."""
+    st = d["study"]
     codes = check_codes(st, d)
+    group = (lambda t: (t["category"],)) if c.get("group_by") == "category" else (lambda t: (t["category"], t["level"]))
     tasks, systems = d["tasks"], d["systems"]
     need(st, isinstance(tasks, list) and tasks, "tasks must be a list")
     unique(st, "task", tasks)
@@ -227,9 +232,9 @@ def workday(d, c):
     cats = list(c["categories"])
     refs = [{"id": t["id"], "label": f'{t["id"]}, {c["categories"][t["category"]]}, level {t["level"]}', "category": t["category"], "level": t["level"]} for t in tasks]
     solved = [[o == "1" for o in s["outcomes"]] for s in systems]
-    gkeys = list(dict.fromkeys((t["category"], t["level"]) for t in tasks))
-    gsize = [sum(1 for t in tasks if (t["category"], t["level"]) == k) for k in gkeys]
-    gvec = [[sum(solved[i][t] for t in range(T) if (tasks[t]["category"], tasks[t]["level"]) == k) for k in gkeys] for i in range(N)]
+    gkeys = list(dict.fromkeys(group(t) for t in tasks))
+    gsize = [sum(1 for t in tasks if group(t) == k) for k in gkeys]
+    gvec = [[sum(solved[i][t] for t in range(T) if group(tasks[t]) == k) for k in gkeys] for i in range(N)]
     boots = resample(st, gsize, gvec)
     rk = ranks(tot)
     sysv = []
@@ -249,7 +254,7 @@ def workday(d, c):
         categories.append({"id": cat, "name": c["categories"][cat], "tasks": len(idx), "levels": len(lv), "task_ids": [tasks[t]["id"] for t in idx]})
     matrix = {"systems": [{"id": s["id"], "name": s["name"], "run": s["run"]} for s in systems],
               "legend": [{"code": k, "state": STATES[k], "text": v} for k, v in codes.items()],
-              "categories": [{"id": cat["id"], "name": cat["name"], "rows": [
+              "categories": [{"id": cat["id"], "name": cat["name"], "levels": cat["levels"], "rows": [
                   {**refs[t], "solved_by": sum(solved[i][t] for i in range(N)),
                    "cells": [{"code": systems[i]["outcomes"][t], "state": STATES[systems[i]["outcomes"][t]]} for i in range(N)]}
                   for t in range(T) if tasks[t]["category"] == cat["id"]]} for cat in categories]}
@@ -280,6 +285,37 @@ def workday(d, c):
             "groups": {"count": len(gkeys), "size": gsize[0] if len(set(gsize)) == 1 else None},
             "run_rows": run_rows(st, systems, c), "facts": facts, "attempts": N * T,
             "updated": max(s["added"] for s in systems)}
+
+
+def workday_100(d, c):
+    """Workday 3's numbers, and how the attempts ended against the output limit of each system."""
+    st = d["study"]
+    out = workday(d, c)
+    rows = []
+    for s in d["systems"]:
+        o, cap, med, past = s["outcomes"], s["output_limit"], s["median_output_tokens"], s["solved_past_128k"]
+        need(st, cap is None or type(cap) is int and cap > 0, f'{s["name"]}: output_limit must be a number of tokens or null')
+        need(st, type(med) is int and 0 < med <= (cap or med), f'{s["name"]}: median_output_tokens does not fit the output limit')
+        need(st, type(past) is int and 0 <= past <= o.count("1") and (not past or not cap or cap > PAST), f'{s["name"]}: solved_past_128k does not fit its outcomes and limit')
+        rows.append({"id": s["id"], "name": s["name"], "k": o.count("1"), "wrong": o.count("0"), "limit": o.count("M"), "cap_text": f"{cap:,}" if cap else "not known",
+                     "median_text": f"{med:,}", "past": past})
+    f, (a, b) = out["facts"], out["systems"][:2]
+    pair = next(p for p in out["pairwise"]["pairs"] if (p["a"], p["b"]) == (a["id"], b["id"]))
+    f.update(first=a["name"], second=b["name"], first_k=a["k"], second_k=b["k"], p12_n=pair["n_a"] + pair["n_b"], p12_a=pair["n_a"], p12_b=pair["n_b"], p12_p=pair["p_adj_text"], p12_differ=pair["differ"],
+             **{key: {r["id"]: r[src] for r in rows} for key, src in (("k", "k"), ("wrong", "wrong"), ("limit", "limit"), ("past", "past"), ("median", "median_text"))},
+             missed={r["id"]: r["wrong"] + r["limit"] for r in rows}, n_kinds=len(out["categories"]), kind_size=out["groups"]["size"], nobody=out["difficulty"]["solved_by_none"])
+    # A side run: the same tasks with Python allowed, for some of the systems. It never enters a score, an interval or a test above.
+    side, n, plain = [], len(d["tasks"]), {s["id"]: s for s in d["systems"]}
+    for w in d["with_code"]:
+        need(st, w["id"] in plain, f'with_code: {w["id"]} is not a system of this study')
+        check_string(st, plain[w["id"]]["name"] + " with code", w["outcomes"], n, "10L")
+        need(st, type(w["median_output_tokens"]) is int and w["median_output_tokens"] > 0, "with_code: median_output_tokens must be a number of tokens")
+        o = w["outcomes"]
+        side.append({"id": w["id"], "name": plain[w["id"]]["name"], "plain": plain[w["id"]]["outcomes"].count("1"), "k": o.count("1"), "wrong": o.count("0"), "limit": o.count("L"),
+                     "n": n, "median_text": f'{w["median_output_tokens"]:,}', "plain_median_text": f["median"][w["id"]]})
+    unique(st, "with_code", side)
+    f.update(code_k={r["id"]: r["k"] for r in side}, code_plain={r["id"]: r["plain"] for r in side}, code_limit={r["id"]: r["limit"] for r in side}, n_code=len(side), n_not_code=len(rows) - len(side))
+    return {**out, "endings": rows, "with_code": side}
 
 
 # ---------------------------------------------------------------- Scheduling
@@ -517,14 +553,14 @@ def wording(d, c):
             "checks": ck, "run_rows": run_rows(st, systems, c), "facts": facts, "attempts": facts["attempts"], "updated": follow["date"]}
 
 
-BUILD = {"workday-3": workday, "scheduling": scheduling, "checkpoint-update": checkpoint, "clients": clients, "wording": wording}
+BUILD = {"workday-3": workday, "workday-100": workday_100, "scheduling": scheduling, "checkpoint-update": checkpoint, "clients": clients, "wording": wording}
 
 
 # ---------------------------------------------------------------- CSV
 def csv_text(study, d):
     header = list(C.CSV_COLUMNS[study])
     rows = []
-    if study == "workday-3":
+    if study in ("workday-3", "workday-100"):
         for s in d["systems"]:
             for t, o in zip(d["tasks"], s["outcomes"]):
                 rows.append([s["name"], s["run"], t["id"], t["category"], t["level"], o, d["codes"][o], int(o == "1")])
@@ -586,19 +622,21 @@ def study_view(sid, d, built):
     c = C.STUDIES[sid]
     f = built["facts"]
     paper = C.PAPER if sid == "workday-3" else None
-    view = {"id": sid, "path": "/evaluations/" + sid, "name": c["name"], "kind": c["kind"], "question": c["question"],
+    m = c.get("measures")        # what the test does and does not show, set above the summary
+    view = {"id": sid, "caution": c.get("caution"), "path": "/evaluations/" + sid, "name": c["name"], "kind": c["kind"], "question": c["question"],
             "finding": fill(c["finding"], f, sid + " finding"), "description": fill(c["description"], f, sid + " description"), "title": c["title"], "unit": d["unit"],
             "facts_row": [{"label": lab, "value": fill(val, {**f, "date": c["date"], "version": c["version"], "updated": built["updated"] or c["date"]}, sid + " facts")}
                           for lab, val in c["facts_row"]],
             "date": c["date"], "version": c["version"], "updated": built["updated"] or c["date"],
+            "measures": m and {"lead": fill(m["lead"], f, sid + " measures"), "rows": [{"term": x["term"], "text": fill(x["text"], f, sid + " measures")} for x in m["rows"]]},
             "summary": [{"text": fill(x["text"], f, sid + " finding"), "figure": x["figure"]} for x in c["findings"]],
             "figures": [{"id": x["id"], "kind": x["kind"], "number": x["number"], "label": f'{"Figure" if x["kind"] == "figure" else "Table"} {x["number"]}',
                          "title": fill(x["title"], f, sid + " figure"), "caption": fill(x["caption"], f, sid + " figure")} for x in c["figures"]],
             "task_design": {"intro": fill(c["tasks"]["intro"], f, sid + " tasks"), "items": c["tasks"]["items"]},
             "setup": [fill(x, f, sid + " conditions") for x in c["conditions"]], "grading": [fill(x, f, sid + " grading") for x in c["grading"]],
-            "limits": [fill(x, f, sid + " limits") for x in c["limits"]], "methods": c["methods"],
-            "statistics": [C.STATISTICS[k] for k in c["statistics"]], "toc": c["toc"], "compare": sid in ("workday-3", "scheduling"),
-            "downloads": {"json": f"/evaluations/{sid}.json", "csv": f"/evaluations/{sid}.csv", "paper": paper["pdf"] if paper else None,
+            "limits": [fill(x, f, sid + " limits") for x in c["limits"]], "methods": [{**x, "text": fill(x["text"], f, sid + " methods")} for x in c["methods"]],
+            "statistics": [C.STATISTICS[k] for k in c["statistics"]], "toc": c["toc"], "compare": sid in PAIRED,
+            "related": c.get("related"), "downloads": {"json": f"/evaluations/{sid}.json", "csv": f"/evaluations/{sid}.csv", "paper": paper["pdf"] if paper else None,
                           "paper_data": paper["data"] if paper else None, "post": C.MUSE_POST if sid == "wording" else None},
             "paper": paper, "csv_columns": [{"name": k, "text": v} for k, v in C.CSV_COLUMNS[sid].items()],
             "cite": cite(c, sid, fill(c["title_short"], f, sid + " citation")), "versions": c["versions"], **{k: v for k, v in built.items() if k not in ("facts", "updated")}, "facts": f}
@@ -616,7 +654,7 @@ def cite(c, sid, title):
 def index_view(studies):
     def card(sid):
         v = studies[sid]
-        return {"id": sid, "path": v["path"], "name": v["name"], "question": v["question"], "finding": v["finding"],
+        return {"id": sid, "path": v["path"], "name": v["name"], "question": v["question"], "finding": v["finding"], "caution": v["caution"],
                 "design": [x for x in v["facts_row"]], "systems": v.get("systems"), "ceiling": v.get("ceiling"), "anchor": sid}
     ix = C.INDEX
     return {"title": ix["title"], "intro": ix["intro"], "difference": ix["difference"], "main": [card(s) for s in ix["main"]],

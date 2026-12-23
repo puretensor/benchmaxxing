@@ -32,8 +32,8 @@ NVIDIA, AMD and Intel GPUs are detected on their own, and their power is sampled
 
 ## Model evaluations
 
-`/evaluations` holds PureTensor's own tests of whether a model gets the work right: five studies, each on its own page
-(`/evaluations/workday-3`, `scheduling`, `checkpoint-update`, `clients`, `wording`) with the data as `/evaluations/<study>.json`
+`/evaluations` holds PureTensor's own tests of whether a model gets the work right: six studies, each on its own page
+(`/evaluations/workday-3`, `workday-100`, `scheduling`, `checkpoint-update`, `clients`, `wording`) with the data as `/evaluations/<study>.json`
 (the file unchanged) and `/evaluations/<study>.csv` (one row per attempt, generated). The old `/results` answers 301 to `/evaluations`.
 Every number on a page is computed from the data files in Python (standard library only) when the app loads them, and
 the words live in `server/benchmaxxing/evals_content.py`. A sentence there that quotes a result carries a `{name}` that `evals.py` fills from
@@ -41,7 +41,7 @@ the study's `facts`, so a result cannot appear on a page unless the data gives i
 
 ### Add a system to a study
 
-1. In `site/evaluations/<study>.json` add an entry to `systems` with `id`, `name`, `run` (`"local"` for our own GPUs, `"client"` for a vendor's client) and `added` (a date),
+1. In `site/evaluations/<study>.json` add an entry to `systems` with `id`, `name`, `run` (`"local"` for our own GPUs, `"client"` for a vendor's client, `"api"` for a vendor's API) and `added` (a date),
    and its outcomes: a string with one letter per task, in the order of `tasks` (`outcomes`), or for scheduling the number of checks passed and
    how each program ended (`checks`, `ends`). Keep the list in score order.
 2. In `evals_content.py` add the system's run conditions to the study's `*_RUNS` table (where it ran, software, weights, notes). Settings shared by all systems are stated once in the study's `conditions`.
@@ -65,7 +65,7 @@ the study's `facts`, so a result cannot appear on a page unless the data gives i
 a system list out of score order, an `added` that is not a real date, groups of related tasks of unequal size, a number of checks outside 0 to the checks per program, an ending that contradicts the checks, a total that does not add up
 (`fresh_by_category`, follow-up counts), a condition with tasks not in the original, a missing run-conditions entry, or content that uses a `{fact}` the data does not give. A broken file
 makes `/evaluations` answer 503 with the reason instead of a wrong page. `tests/test_evals.py` checks the published numbers, the refusals, the routes and downloads, and the wording rules (no "significantly" without
-"adjusted", no interval for a perfect score, no em dashes, no private paths). `tests/test_browser_evals.py` opens all six pages in a browser: no console errors or failed requests, no sideways scroll at 320, 390, 768 and
+"adjusted", no interval for a perfect score, no em dashes, no private paths). `tests/test_browser_evals.py` opens all seven pages in a browser: no console errors or failed requests, no sideways scroll at 320, 390, 768 and
 1440 px, every contents and figure link lands, the compare form works with JavaScript off, a picked system is marked in every figure, matrix cells have tooltips, and the JSON and CSV downloads parse and match the data.
 It needs the system `python3` with Playwright and skips without it.
 

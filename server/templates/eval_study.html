@@ -1,7 +1,7 @@
 {# One study of the model evaluations, set as a paper: header, summary, results, methods, limits, data. The results are in
    eval_results_<study>.html; Shared pieces are in _evals.html. #}
 {% extends "base.html" %}
-{% from "_evals.html" import facts_row, contents, figref, methods, limits, data_block with context %}
+{% from "_evals.html" import facts_row, contents, figref, rich, methods, limits, data_block with context %}
 {% block head %}<link rel="stylesheet" href="{{ asset('css/doc.css') }}"><link rel="stylesheet" href="{{ asset('css/evals.css') }}">{% endblock %}
 {% block scripts %}<script type="module" src="{{ asset('js/evals.js') }}"></script>{% endblock %}
 {% block main %}
@@ -22,9 +22,15 @@
   <div class="doc ev-doc">
     {{ contents(study) }}
     <article class="doc-body ev-body">
-      <section id="summary" aria-labelledby="summary-h">
+      {% if study.measures %}<section id="measures" aria-labelledby="measures-h">
+        <h2 id="measures-h">What this test measures</h2>
+        <p class="prose ev-measures">{{ study.measures.lead }}</p>
+        <dl class="def">{% for x in study.measures.rows %}<div><dt>{{ x.term }}</dt><dd>{{ rich(x.text) }}</dd></div>{% endfor %}</dl>
+      </section>
+
+      {% endif %}<section id="summary" aria-labelledby="summary-h">
         <h2 id="summary-h">Summary</h2>
-        <ol class="ev-sum">{% for f in study.summary %}<li>{{ f.text|replace('p = ', 'p\u00a0=\u00a0') }} <span class="nb">{{ figref(study, f.figure) }}</span></li>{% endfor %}</ol>
+        <ol class="ev-sum">{% for f in study.summary %}<li>{{ rich(f.text|replace('p = ', 'p\u00a0=\u00a0')) }} <span class="nb">{{ figref(study, f.figure) }}</span></li>{% endfor %}</ol>
       </section>
 
       <section id="results" aria-labelledby="results-h">
@@ -42,7 +48,14 @@
         {{ limits(study) }}
       </section>
 
-      <section id="data" aria-labelledby="data-h">
+      {% if study.related %}<section id="related" aria-labelledby="related-h">
+        <h2 id="related-h">Earlier work</h2>
+        <p class="prose">{{ study.related.lead }}</p>
+        <dl class="def">{% for x in study.related.rows %}<div><dt><a href="{{ x.url }}">{{ x.name }}</a></dt><dd>{{ x.text }}</dd></div>{% endfor %}</dl>
+        <p class="prose">{{ study.related.close }}</p>
+      </section>
+
+      {% endif %}<section id="data" aria-labelledby="data-h">
         <h2 id="data-h">Data and citation</h2>
         {{ data_block(study) }}
       </section>

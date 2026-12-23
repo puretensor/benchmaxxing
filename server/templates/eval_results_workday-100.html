@@ -1,0 +1,53 @@
+{# Workday 100: the results, in the order of the summary. #}
+{% from "_evals.html" import figure, tablefig, run_key, forest, shaded_table, attempts_matrix, pairs, compare_box, histogram with context %}
+{% set chosen = [cmp.a, cmp.b] if cmp and not cmp.is_default and not cmp.same|default(false) else [] %}
+{% set runs = study.systems|map(attribute='run')|unique|list %}
+<p class="prose ev-guide">Each system tried each task once, and a task counts as solved only when every part of the answer is right.</p>
+
+{% call figure(study, 'fig-1') %}
+  {{ run_key(runs, true, study.systems|selectattr('bootstrap')|list|length > 0) }}
+  {{ forest(study, chosen) }}
+{% endcall %}
+
+{% call figure(study, 'fig-2', 'fig-pairs') %}
+  {{ pairs(study, chosen) }}
+{% endcall %}
+{{ compare_box(study, cmp) }}
+
+{% call tablefig(study, 'tab-1') %}
+<div class="table-wrap">
+<table class="ev-tbl stackable" aria-labelledby="tab-1-t">
+  <thead><tr><th scope="col">System</th><th scope="col" class="num">Solved</th><th scope="col" class="num">Wrong</th><th scope="col" class="num">Stopped at limit</th><th scope="col" class="num">Output limit</th><th scope="col" class="num">Median output</th><th scope="col" class="num">Solved past 128,000</th></tr></thead>
+  <tbody>{% for r in study.endings %}
+    <tr data-sys="{{ r.id }}"><th scope="row" data-l="System">{{ r.name }}</th><td class="num" data-l="Solved"><b>{{ r.k }}</b></td><td class="num" data-l="Wrong">{{ r.wrong }}</td><td class="num" data-l="Stopped at limit">{{ r.limit }}</td>
+      <td class="num" data-l="Output limit">{{ r.cap_text }}</td><td class="num" data-l="Median output">{{ r.median_text }}</td><td class="num" data-l="Solved past 128,000">{{ r.past }}</td></tr>{% endfor %}
+  </tbody>
+</table>
+</div>
+{% endcall %}
+
+{% set tc = ev.category_table(study) %}
+{% call tablefig(study, 'tab-2') %}
+  {{ shaded_table(tc[1], tc[0], total='All tasks', tid='tab-2-t') }}
+{% endcall %}
+
+{% call figure(study, 'fig-3', 'fig-matrix') %}
+  {{ run_key(runs, false) }}
+  {{ attempts_matrix(study, chosen) }}
+{% endcall %}
+
+{% call figure(study, 'fig-4') %}
+  {{ histogram(study) }}
+{% endcall %}
+
+{% call tablefig(study, 'tab-3') %}
+<div class="table-wrap">
+<table class="ev-tbl stackable" aria-labelledby="tab-3-t">
+  <thead><tr><th scope="col">System</th><th scope="col" class="num">Solved without tools</th><th scope="col" class="num">Solved with code</th><th scope="col" class="num">Wrong with code</th><th scope="col" class="num">Stopped at a limit with code</th><th scope="col" class="num">Median output without tools</th><th scope="col" class="num">Median output with code</th></tr></thead>
+  <tbody>{% for r in study.with_code %}
+    <tr data-sys="{{ r.id }}"><th scope="row" data-l="System">{{ r.name }}</th><td class="num" data-l="Solved without tools">{{ r.plain }}</td><td class="num" data-l="Solved with code"><b>{{ r.k }}</b></td><td class="num" data-l="Wrong with code">{{ r.wrong }}</td>
+      <td class="num" data-l="Stopped at a limit with code">{{ r.limit }}</td><td class="num" data-l="Median output without tools">{{ r.plain_median_text }}</td><td class="num" data-l="Median output with code">{{ r.median_text }}</td></tr>{% endfor %}
+  </tbody>
+</table>
+</div>
+{% endcall %}

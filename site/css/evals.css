@@ -56,6 +56,7 @@
   .fig-body{min-width:0}
   .table-wrap{overflow:visible}
   .ev-guide+.fig{margin-top:40px}
+  .ev-measures{font-size:1.1875rem;line-height:1.42;font-weight:520;color:var(--ink)}
   .ev-study-fig{margin-top:0}
 
   /* keys: what a mark means, drawn with the mark itself, above the picture */
@@ -65,6 +66,7 @@
   .rm{display:inline-block;width:11px;height:11px;flex:none;box-sizing:border-box;vertical-align:middle;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .rm-local{border-radius:50%;background:var(--ink)}
   .rm-client{border:1.75px solid var(--ink);background:var(--bg)}
+  .rm-api{width:9.5px;height:9.5px;margin-inline:.75px;border:1.75px solid var(--ink);background:var(--bg);transform:rotate(45deg)}
   .kw,.kb,.kc{display:inline-block;flex:none}
   .kw{width:22px;border-top:3px solid var(--ink)}
   .kb{width:22px;border-top:1px solid var(--ink2)}
@@ -95,7 +97,7 @@
   .fp .wc{stroke:var(--ink);stroke-width:1.5}
   .fp .b,.fp .bc{stroke:var(--ink2);stroke-width:1.25}
   .fp .pt-local circle{fill:var(--ink);stroke:var(--bg);stroke-width:1.5}
-  .fp .pt-client rect{fill:var(--bg);stroke:var(--ink);stroke-width:2}
+  .fp :is(.pt-client rect,.pt-api path){fill:var(--bg);stroke:var(--ink);stroke-width:2}
   .ax text{font:400 12px/1 var(--sans);fill:var(--mute)}
   .ax line{stroke:var(--grey);stroke-width:1}
   .fx-compact .c-rank{display:none}
@@ -148,7 +150,7 @@
   .is-hl,tr.is-hl>*,td.is-hl{background:var(--hover)}
   :is(tr.is-pin,tr.is-chosen) .c-sys .nm,:is(tr.is-pin,tr.is-chosen)>th .nm,:is(tr.is-pin,tr.is-chosen)>th:not(.vh){text-decoration:underline;text-decoration-color:var(--accent);text-decoration-thickness:2px;text-underline-offset:.2em}
   :is(tr.is-pin,tr.is-chosen) .fp .pt-local circle{fill:var(--accent)}
-  :is(tr.is-pin,tr.is-chosen) .fp .pt-client rect{stroke:var(--accent)}
+  :is(tr.is-pin,tr.is-chosen) .fp :is(.pt-client rect,.pt-api path){stroke:var(--accent)}
   th.is-pin .vt,th.is-chosen .vt,th.is-pin.hs,th.is-chosen.hs{text-decoration:underline;text-decoration-color:var(--accent);text-decoration-thickness:2px;text-underline-offset:.2em}
   td.cell:is(.is-pin,.is-chosen),td.hc:is(.is-pin,.is-chosen){background:color-mix(in srgb,var(--accent) 16%,transparent);-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .pin{display:block;width:100%;min-height:24px;margin:0;padding:0;border:0;background:none;font:inherit;color:inherit;text-align:inherit;line-height:inherit;cursor:pointer;-webkit-appearance:none;appearance:none}
@@ -254,7 +256,7 @@
   .s-solved::before,.cm.s-solved{background:var(--ink)}
   .s-failed::before,.cm.s-failed{border:1.75px solid var(--ink)}
   .s-unusable::before,.cm.s-unusable{border:1.75px solid var(--ink);background:linear-gradient(to top right,transparent calc(50% - 1px),var(--ink) calc(50% - 1px),var(--ink) calc(50% + 1px),transparent calc(50% + 1px))}
-  .s-context::before,.cm.s-context{border:1.75px solid var(--ink);background:linear-gradient(to top,var(--ink) 50%,transparent 50%)}
+  :is(.s-context,.s-limit)::before,.cm:is(.s-context,.s-limit){border:1.75px solid var(--ink);background:linear-gradient(to top,var(--ink) 50%,transparent 50%)}
   .cell.is-hl{background:var(--hover)}
   @container (max-width:560px){
     .mx .c-by{display:none}
@@ -538,7 +540,7 @@
   .rm-old{forced-color-adjust:none;border-color:CanvasText}
   .dp-s .ga,.pt-new circle{fill:CanvasText}
   .dp-s .lo,.pt-old circle{fill:Canvas;stroke:CanvasText}
-  .rm-client{forced-color-adjust:none;border-color:CanvasText}
+  .rm-client,.rm-api{forced-color-adjust:none;border-color:CanvasText}
   .fp .w,.fp .wc,.fp .b,.fp .bc,.fp .ceil{stroke:CanvasText}
   .fp .pt-local circle{fill:CanvasText}
   /* the four outcomes of an attempt stay four different marks: filled, open, open with a slash, open with the lower half filled */
@@ -546,7 +548,7 @@
   .s-solved::before,.cm.s-solved{background:CanvasText}
   .s-failed::before,.cm.s-failed{background:Canvas}
   .s-unusable::before,.cm.s-unusable{background:linear-gradient(to top right,Canvas calc(50% - 1.5px),CanvasText calc(50% - 1.5px),CanvasText calc(50% + 1.5px),Canvas calc(50% + 1.5px))}
-  .s-context::before,.cm.s-context{background:linear-gradient(to top,CanvasText 50%,Canvas 50%)}
+  :is(.s-context,.s-limit)::before,.cm:is(.s-context,.s-limit){background:linear-gradient(to top,CanvasText 50%,Canvas 50%)}
   .pm .dif.dn,.pk.dn{forced-color-adjust:none;border:2px solid CanvasText;background:Canvas;box-shadow:none}
   .pm .dif.up,.pk.up{forced-color-adjust:none;background:CanvasText;color:Canvas}
   .pk.no{forced-color-adjust:none;background:Canvas;border:1px dashed CanvasText;outline:0}

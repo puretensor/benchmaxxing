@@ -27,7 +27,7 @@ def test_no_console_errors_failed_requests_or_page_errors(seen):
 
 def test_no_page_scrolls_sideways_at_any_width(seen):
     over = seen["overflow"]
-    assert len(over) == 4 * 6 and all(v <= 0 for v in over.values()), {k: v for k, v in over.items() if v > 0}
+    assert len(over) == 4 * 7 and all(v <= 0 for v in over.values()), {k: v for k, v in over.items() if v > 0}
 
 
 def test_contents_and_figure_links_all_land(seen):
