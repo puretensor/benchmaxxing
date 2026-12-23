@@ -383,6 +383,8 @@ def test_a_broken_data_file_is_a_503_not_a_wrong_page(settings, tmp_path):
     c = TestClient(create_app(settings), raise_server_exceptions=False)
     r = c.get("/evaluations")
     assert r.status_code == 503 and "0 to 24" in r.text and r.headers["cache-control"] == "no-store"
+    home = c.get("/")
+    assert home.status_code == 200 and "study-in" not in home.text and 'id="board"' in home.text      # the speed board does not go down with it
     assert c.get("/board").status_code == 200
 
 
