@@ -521,6 +521,12 @@ def test_page_wording_follows_the_statistics_rules(client):
     assert "Provisional difficulty bands" in t and "Provisional difficulty bands" in s and "Provisional difficulty levels" not in t + s
 
 
+def test_a_range_with_one_value_is_shown_once():
+    groups = [(f"G{i}", 2) for i in range(5)]
+    top, middle, low = evals.level_view(groups, [[2, 2, 1, 1, 0], [2, 2, 2, 0, 0], [2, 2, 1, 0, 1]])
+    assert top["omit_text"] == "100.0%" and " to " in middle["omit_text"] and low["omit_text"] == "12.5% to 25.0%"
+
+
 def test_evals_assets_exist_and_have_no_inline_script():
     css = (SITE / "css" / "evals.css").read_text(encoding="utf-8")
     js = (SITE / "js" / "evals.js").read_text(encoding="utf-8")
