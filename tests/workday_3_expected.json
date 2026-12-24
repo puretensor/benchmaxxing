@@ -87,14 +87,14 @@
   {
    "id": "deepseek-v4-1-flash-1214",
    "name": "DeepSeek V4.1 Flash 1214",
-   "level": "High",
-   "k": 46,
+   "level": "Max",
+   "k": 43,
    "rank": 8,
    "ci": [
-    77.0,
-    94.6
+    70.3,
+    90.6
    ],
-   "outcomes": "1111111110111011101110111111111111100111111111111111"
+   "outcomes": "111010111111X111111110111111011111000101111111111111"
   },
   {
    "id": "mistral-5-flash-preview",
@@ -121,11 +121,23 @@
    "outcomes": "1111111000000011111111011011111111000011111111111111"
   },
   {
+   "id": "glm-5-4-3bit",
+   "name": "GLM-5.4 (our 3-bit build)",
+   "level": "Max",
+   "k": 38,
+   "rank": 11,
+   "ci": [
+    59.7,
+    83.2
+   ],
+   "outcomes": "1110011010001X1101001111111111111110110M111111X11111"
+  },
+  {
    "id": "deepseek-v4-1-flash-1017",
    "name": "DeepSeek V4.1 Flash 1017",
    "level": "High",
    "k": 36,
-   "rank": 11,
+   "rank": 12,
    "ci": [
     55.7,
     80.1
@@ -137,7 +149,7 @@
    "name": "Qwen4-35B-A3B MXFP8",
    "level": "High",
    "k": 20,
-   "rank": 12,
+   "rank": 13,
    "ci": [
     26.5,
     52.0
@@ -149,7 +161,7 @@
    "name": "Hydra 1 Flash",
    "level": "High",
    "k": 15,
-   "rank": 13,
+   "rank": 14,
    "ci": [
     18.3,
     42.3
@@ -157,18 +169,18 @@
    "outcomes": "000001X00000001011010000X000001111111000100010000010"
   }
  ],
- "pairs": 78,
- "differ": 34,
+ "pairs": 91,
+ "differ": 40,
  "top": 8,
- "top_missed": 15,
- "informative": 45,
- "solved_by_all": 7,
+ "top_missed": 16,
+ "informative": 46,
+ "solved_by_all": 6,
  "solved_by_none": 0,
  "client_missed": 12,
  "perfect": 4,
- "unusable": 7,
+ "unusable": 10,
  "out_of_context": 2,
- "at_output_limit": 0,
+ "at_output_limit": 1,
  "default_pair": [
   "claude-sonnet-5-5",
   "gemini-4-hydrogen-high"
@@ -177,22 +189,22 @@
  "pair_neither": 0,
  "engineering_bands": [
   [
-   42,
-   52,
-   38,
-   42
+   44,
+   56,
+   40,
+   44
   ],
   [
-   52,
-   78,
-   46,
-   52
+   53,
+   84,
+   47,
+   53
   ],
   [
-   27,
-   52,
-   23,
-   27
+   30,
+   56,
+   26,
+   30
   ]
  ],
  "planners": [

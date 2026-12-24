@@ -26,6 +26,7 @@ INDEX = {
         {"term": "Difficulty band", "text": "The groups of related tasks, sorted into three bands by how many attempts succeeded. The bands come from the same results they describe, so treat them as a description, not a finding."},
     ],
     "versions": [
+        {"date": "2026-12-24", "text": "Workday 3: GLM-5.4 added in our own 3-bit build, run at Max. DeepSeek V4.1 Flash 1214 updated."},
         {"date": "2026-12-24", "text": "Settings corrected on Workday 3, Workday 100, Scheduling and Wording: the DeepSeek checkpoints ran at top-p 1.0, not 0.95. No score changed."},
         {"date": "2026-12-23", "text": "Workday 100 added: 48 harder tasks, because several systems solved everything in Workday 3."},
         {"date": "2026-12-22", "text": "The results page became Model evaluations: one page for each study, intervals, paired tests, every attempt, and the data as JSON and CSV."},
@@ -82,6 +83,7 @@ WORKDAY_RUNS = {
     "claude-opus-5-5": client("Claude Code"), "claude-sonnet-5-5": client("Claude Code"),
     "gemini-4-hydrogen-high": client("Antigravity"),
     "deepseek-v4-1-flash-1214": local("Flare"), "deepseek-v4-1-flash-1017": local("Flare"),
+    "glm-5-4-3bit": local("Flare", "NVFP4 (4-bit), with 47 of its 75 expert layers at 3 bits", "Our own build, not the model as released. Four RTX PRO 6000 cards, speculative decoding with the DFlash2 drafter. Output limit 122,880 tokens in a context of 131,072."),
     "mistral-5-flash-preview": local("Reference vLLM fork with a compatibility change"),
     "muse-glimmer-1-5-30b-bf16": local("vLLM", "BF16", "No speculative decoding."),
     "qwen4-35b-a3b-mxfp8": local("Flare", "Calibrated MXFP8"),
@@ -114,7 +116,7 @@ STANDARD_TOC = [{"id": "summary", "label": "Summary"}, {"id": "results", "label"
 STUDIES = {
     "workday-3": {
         "name": "Workday 3", "title": "Workday 3 \u00b7 Model evaluations \u00b7 Benchmaxxing", "title_short": "Workday 3: {n_systems_w} systems on {n_tasks} work tasks",
-        "kind": "main", "date": "2026-12-18", "version": "1.2", "categories": CATEGORIES,
+        "kind": "main", "date": "2026-12-18", "version": "1.3", "categories": CATEGORIES,
         "question": "Which systems deliver complete, correct office and engineering work from a single request?",
         "description": "{n_systems_W} language-model systems on {n_tasks} new work tasks in engineering, evidence, mail and planning, with intervals, paired tests and every attempt.",
         "finding": "{leaders} solved all {n_tasks} tasks. The test cannot separate the top {top_indistinct_w} systems from one another.",
@@ -148,12 +150,12 @@ STUDIES = {
                             {"name": "Evidence (16 tasks, 8 levels)", "text": "Apply written rules to a stream of records. Give each decision with the exact set of records that supports it, before and after some records are withdrawn."},
                             {"name": "Mail (10 tasks, 5 levels)", "text": "Read a mailbox and say who owes what, by which date, and which message settled it."},
                             {"name": "Planning (12 tasks, 6 levels)", "text": "Place jobs on machines within capacity, then re-plan after each loss of capacity. Answers are compared with the exact optimum."}]},
-        "conditions": ["Each run is one submission per task, with no tools and no limit on output length. We did not retry finished answers. "
+        "conditions": ["Each run is one submission per task, with no tools. We set no limit on output length, except 122,880 tokens for GLM-5.4, which reached it on {at_limit[glm-5-4-3bit]} of its {n_tasks} answers. We did not retry finished answers. "
                        "Every system received the same system message and task text. Vendor clients add instructions of their own, and Antigravity joins the system message and the task into one message. "
-                       "The systems on our own GPUs used temperature 0.7, seed 2718 and a context of 1,048,576 tokens. Top-p was 0.95, except for the two DeepSeek checkpoints: we sent 0.95 to them too, but their server fixes it at 1.0. "
+                       "The systems on our own GPUs used temperature 0.7, seed 2718 and a context of 1,048,576 tokens, or 131,072 for GLM-5.4. Top-p was 0.95, except for the two DeepSeek checkpoints: we sent 0.95 to them too, but their server fixes it at 1.0. "
                        "The runs shown were added on {added}, all with the same tasks."],
         "grading": ["A task counts only if everything in it is right. One wrong check fails the whole task. Programs ran in an isolated Python 3.12 sandbox, and all other answers were compared with a computed key. "
-                    "No model judged any answer. We gave no credit for speed, length or partly correct work. An answer that ran out of context or could not be read counts as a failure."],
+                    "No model judged any answer. We gave no credit for speed, length or partly correct work. An answer that ran out of context, stopped at the output limit or could not be read counts as a failure."],
         "methods": [{"id": "exclusions", "title": "Exclusions", "text": "None. Every answer of every run shown is in the results."}],
         "statistics": ["wilson", "bootstrap", "mcnemar", "holm", "difficulty"],
         "limits": ["The test is too easy for the best systems. {n_perfect_W} reached the maximum. We wrote a harder set to tell them apart: [[workday-100|Workday 100]].",
@@ -163,7 +165,8 @@ STUDIES = {
                    "The systems we ran ourselves used different engines and number formats, and the two DeepSeek checkpoints ran at another top-p. Hydra 1 Flash changed from plain to speculative decoding after its first 36 answers, which can change what a model writes.",
                    "We wrote the tasks and the grader, and we keep the tasks private so they stay useful. Readers can check our arithmetic from the data below but cannot rerun the test."],
         "toc": STANDARD_TOC, "run_rows": WORKDAY_RUNS,
-        "versions": [{"version": "1.2", "date": "2026-12-24", "text": "Corrected the settings: the two DeepSeek checkpoints ran at top-p 1.0, not 0.95 as this page said. Every row now states its thinking level. No answer or score changed."},
+        "versions": [{"version": "1.3", "date": "2026-12-24", "text": "Added GLM-5.4 in our own 3-bit build, run at Max, on the same frozen tasks. DeepSeek V4.1 Flash 1214 updated, now at Max (was 46 of 52 at High). Ranks, tests and bands are worked out again from the new data."},
+                     {"version": "1.2", "date": "2026-12-24", "text": "Corrected the settings: the two DeepSeek checkpoints ran at top-p 1.0, not 0.95 as this page said. Every row now states its thinking level. No answer or score changed."},
                      {"version": "1.1", "date": "2026-12-19", "text": "Added Gemini Helium High, Hydra 1 Flash and Muse Glimmer 1.5 30B BF16 on the same frozen tasks."},
                      {"version": "1.0", "date": "2026-12-18", "text": "Ten systems."}]},
     "workday-100": {
