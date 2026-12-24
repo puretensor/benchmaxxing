@@ -59,6 +59,9 @@
 </p>
 {% endmacro %}
 
+{# The thinking level of a row. With a note it is a button that shows the note on hover, on a tap and on focus. #}
+{% macro level_cell(s) %}{% if s.level_note %}<button type="button" class="lvl-note" data-tip="{{ s.level_note }}">{{ s.level }}<span class="sr">. {{ s.level_note }}</span></button>{% else %}{{ s.level }}{% endif %}{% endmacro %}
+
 {# Interval plot of the scores of every system. compact: no second interval and no numbers beyond the score (the index). #}
 {% macro forest(study, chosen=[], compact=false, id='forest') %}
 {% set boot = not compact %}
@@ -79,7 +82,7 @@
   <tr data-sys="{{ s.id }}"{% if s.id in chosen %} class="is-chosen"{% endif %}>
     <td class="c-rank">{{ s.rank }}{% if s.tied %}=<span class="sr"> (tied)</span>{% endif %}</td>
     <th scope="row" class="c-sys" data-pin>{{ runmark(s.run) }}<span class="nm">{{ s.name }}</span></th>
-    {% if levels %}<td class="c-lvl">{{ s.level }}</td>{% endif %}
+    {% if levels %}<td class="c-lvl">{{ level_cell(s) }}</td>{% endif %}
     <td class="c-plot">{{ ev.forest_svg(s, boot) }}</td>
     <td class="c-num"><b>{{ s.k }}</b><span class="of"> of {{ s.n }}</span></td>
     {% if boot %}<td class="c-ci" data-l="95%">{{ s.ci_text }}</td><td class="c-ci" data-l="Resampled">{{ s.bootstrap_text }}</td>{% endif %}
@@ -114,7 +117,7 @@
 <table class="ev-tbl shade"{% if tid %} aria-labelledby="{{ tid }}"{% endif %}>
   <thead><tr><th scope="col" class="c-sys">{{ first }}</th>{% if levels %}<th scope="col" class="lvl"><span class="hl">Thinking level</span></th>{% endif %}{% for c in cols %}<th scope="col" class="num"><span class="hl">{{ c.label }}{% if c.sub %}<span class="sub"> {{ c.sub }}</span>{% endif %}</span></th>{% endfor %}{% if total %}<th scope="col" class="num"><span class="hl">{{ total }}</span></th>{% endif %}</tr></thead>
   <tbody>{% for r in rows %}
-    <tr data-sys="{{ r.id }}"><th scope="row" class="c-sys" data-pin>{{ r.name }}</th>{% if levels %}<td class="lvl" data-l="Thinking level">{{ r.level }}</td>{% endif %}
+    <tr data-sys="{{ r.id }}"><th scope="row" class="c-sys" data-pin>{{ r.name }}</th>{% if levels %}<td class="lvl" data-l="Thinking level">{{ level_cell(r) }}</td>{% endif %}
       {% for c in r.cells %}<td class="num s{{ c.step }}" data-l="{{ cols[loop.index0].label }}">{{ c.text }}</td>{% endfor %}
       {% if total %}<td class="num tot" data-l="{{ total }}"><b>{{ r.total }}</b></td>{% endif %}</tr>{% endfor %}
   </tbody>

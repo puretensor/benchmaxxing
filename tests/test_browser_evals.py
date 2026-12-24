@@ -44,6 +44,7 @@ def test_picking_a_system_marks_it_in_every_figure_and_lets_go(seen):
 def test_the_names_are_one_tab_stop_and_clear_is_next(seen):
     assert seen["tab_stops"] == 1 and seen["tab_stops_other_figures"] == 0
     assert seen["clear_next"] == "Clear" and seen["bar_after_escape"] == 0
+    assert seen["note_by_keyboard"].startswith("lvl-note: Shown at High") and len(seen["note_taps"]) == 2 and all(t.startswith("Shown at High") for t in seen["note_taps"])
 
 
 def test_matrix_headers_keep_their_role_and_cells_work_by_keyboard_and_touch(seen):

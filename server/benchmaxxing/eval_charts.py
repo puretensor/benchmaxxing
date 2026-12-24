@@ -128,7 +128,7 @@ def histogram_svg(bins, systems, unit="tasks"):
 def category_table(study):
     """Rows and columns for the table of scores by category (Workday 3)."""
     cols = [{"label": c["name"], "sub": "of %d" % c["tasks"]} for c in study["categories"]]
-    rows = [{"id": s["id"], "name": s["name"], "level": s["level"], "total": s["k"], "cells": [{"text": str(c["k"]), "step": check_step(c["k"], c["n"])} for c in s["by_category"]]} for s in study["systems"]]
+    rows = [{"id": s["id"], "name": s["name"], "level": s["level"], "level_note": s["level_note"], "total": s["k"], "cells": [{"text": str(c["k"]), "step": check_step(c["k"], c["n"])} for c in s["by_category"]]} for s in study["systems"]]
     return cols, rows
 
 

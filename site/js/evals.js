@@ -128,6 +128,13 @@ document.addEventListener('scroll', () => {
   else hideTip();
 }, { passive: true });
 
+// ---- the note at a thinking level: also on focus from the keyboard, and Escape puts it away
+for (const b of document.querySelectorAll('.lvl-note')) {
+  b.addEventListener('focus', () => { if (!b.matches(':focus-visible')) return; const r = b.getBoundingClientRect(); showTip(b, r.left - 14, r.bottom - 12); });
+  b.addEventListener('blur', () => { if (tipFor === b) hideTip(); });
+}
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideTip(); });
+
 // ---- the matrices: one Tab stop each, arrow keys between the cells, the tip follows the focus
 for (const t of document.querySelectorAll('table[data-grid]')) {
   const rows = [...t.tBodies].flatMap((tb) => [...tb.rows]).map((tr) => [...tr.querySelectorAll('td[data-tip]')]).filter((r) => r.length);

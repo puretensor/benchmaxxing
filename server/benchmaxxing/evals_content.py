@@ -26,6 +26,7 @@ INDEX = {
         {"term": "Difficulty band", "text": "The groups of related tasks, sorted into three bands by how many attempts succeeded. The bands come from the same results they describe, so treat them as a description, not a finding."},
     ],
     "versions": [
+        {"date": "2026-12-24", "text": "Workday 3: DeepSeek V4.1 Flash 1214 updated."},
         {"date": "2026-12-24", "text": "Workday 3: GLM-5.4 added in our own 3-bit build, run at Max. DeepSeek V4.1 Flash 1214 updated."},
         {"date": "2026-12-24", "text": "Settings corrected on Workday 3, Workday 100, Scheduling and Wording: the DeepSeek checkpoints ran at top-p 1.0, not 0.95. No score changed."},
         {"date": "2026-12-23", "text": "Workday 100 added: 48 harder tasks, because several systems solved everything in Workday 3."},
@@ -116,7 +117,7 @@ STANDARD_TOC = [{"id": "summary", "label": "Summary"}, {"id": "results", "label"
 STUDIES = {
     "workday-3": {
         "name": "Workday 3", "title": "Workday 3 \u00b7 Model evaluations \u00b7 Benchmaxxing", "title_short": "Workday 3: {n_systems_w} systems on {n_tasks} work tasks",
-        "kind": "main", "date": "2026-12-18", "version": "1.3", "categories": CATEGORIES,
+        "kind": "main", "date": "2026-12-18", "version": "1.4", "categories": CATEGORIES,
         "question": "Which systems deliver complete, correct office and engineering work from a single request?",
         "description": "{n_systems_W} language-model systems on {n_tasks} new work tasks in engineering, evidence, mail and planning, with intervals, paired tests and every attempt.",
         "finding": "{leaders} solved all {n_tasks} tasks. The test cannot separate the top {top_indistinct_w} systems from one another.",
@@ -165,7 +166,10 @@ STUDIES = {
                    "The systems we ran ourselves used different engines and number formats, and the two DeepSeek checkpoints ran at another top-p. Hydra 1 Flash changed from plain to speculative decoding after its first 36 answers, which can change what a model writes.",
                    "We wrote the tasks and the grader, and we keep the tasks private so they stay useful. Readers can check our arithmetic from the data below but cannot rerun the test."],
         "toc": STANDARD_TOC, "run_rows": WORKDAY_RUNS,
-        "versions": [{"version": "1.3", "date": "2026-12-24", "text": "Added GLM-5.4 in our own 3-bit build, run at Max, on the same frozen tasks. DeepSeek V4.1 Flash 1214 updated, now at Max (was 46 of 52 at High). Ranks, tests and bands are worked out again from the new data."},
+        # shown when the reader points at the thinking level of the row
+        "level_notes": {"deepseek-v4-1-flash-1214": "Shown at High, where it solved 46 of 52. At Max it solved 43. With one try per task, a gap that size can be chance (p = 0.51)."},
+        "versions": [{"version": "1.4", "date": "2026-12-24", "text": "DeepSeek V4.1 Flash 1214 updated, now at High (was 43 of 52 at Max). Ranks, tests and bands are worked out again from the new data."},
+                     {"version": "1.3", "date": "2026-12-24", "text": "Added GLM-5.4 in our own 3-bit build, run at Max, on the same frozen tasks. DeepSeek V4.1 Flash 1214 updated, now at Max (was 46 of 52 at High). Ranks, tests and bands are worked out again from the new data."},
                      {"version": "1.2", "date": "2026-12-24", "text": "Corrected the settings: the two DeepSeek checkpoints ran at top-p 1.0, not 0.95 as this page said. Every row now states its thinking level. No answer or score changed."},
                      {"version": "1.1", "date": "2026-12-19", "text": "Added Gemini Helium High, Hydra 1 Flash and Muse Glimmer 1.5 30B BF16 on the same frozen tasks."},
                      {"version": "1.0", "date": "2026-12-18", "text": "Ten systems."}]},
