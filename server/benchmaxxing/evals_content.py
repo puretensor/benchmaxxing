@@ -26,7 +26,7 @@ INDEX = {
         {"term": "Difficulty band", "text": "The groups of related tasks, sorted into three bands by how many attempts succeeded. The bands come from the same results they describe, so treat them as a description, not a finding."},
     ],
     "versions": [
-        {"date": "2026-12-24", "text": "Workday 3 corrected: the two DeepSeek checkpoints ran at top-p 1.0, not 0.95. No score changed."},
+        {"date": "2026-12-24", "text": "Settings corrected on Workday 3, Workday 100, Scheduling and Wording: the DeepSeek checkpoints ran at top-p 1.0, not 0.95. No score changed."},
         {"date": "2026-12-23", "text": "Workday 100 added: 48 harder tasks, because several systems solved everything in Workday 3."},
         {"date": "2026-12-22", "text": "The results page became Model evaluations: one page for each study, intervals, paired tests, every attempt, and the data as JSON and CSV."},
         {"date": "2026-12-19", "text": "Scheduling added; three systems added to Workday 3 on the same frozen tasks."},
@@ -165,7 +165,7 @@ STUDIES = {
                      {"version": "1.0", "date": "2026-12-18", "text": "Ten systems."}]},
     "workday-100": {
         "name": "Workday 100", "title": "Workday 100 \u00b7 Model evaluations \u00b7 Benchmaxxing", "title_short": "Workday 100: {n_systems_w} systems on {n_tasks} harder work tasks",
-        "kind": "main", "date": "2026-12-23", "version": "1.0", "categories": KINDS, "group_by": "category",
+        "kind": "main", "date": "2026-12-23", "version": "1.1", "categories": KINDS, "group_by": "category",
         "question": "How long can a model follow exact rules without a single mistake, and without tools?",
         "description": "{n_systems_W} language-model systems on {n_tasks} long work tasks. None solved them all. With intervals, paired tests and every attempt.",
         "finding": "{first} solved {first_k} of {n_tasks} tasks and {second} solved {second_k}. The test cannot separate those two, and no system solved them all.",
@@ -226,7 +226,7 @@ STUDIES = {
         "conditions": ["Each system made one submission per task at its high reasoning setting, with no tools and no code. We did not retry finished answers. Calls that failed because of the service were sent again. "
                        "When Grok 4.7 asked for a tool instead of answering, we also sent the task again. Every system received the same system message and task text. Codex and Grok Build join the two into one message and add instructions of their own. "
                        "In Codex these included a list of the add-on skills installed on our machine, which have nothing to do with the tasks. "
-                       "DeepSeek V4.1 Flash 1214 ran on our own GPUs with " + SETTINGS + ".",
+                       "DeepSeek V4.1 Flash 1214 ran on our own GPUs with temperature 0.7, top-p 1.0, seed 2718 and a context of 1,048,576 tokens.",
                        "All runs are from 23 December 2026. Claude Fable 5.2 first ran 24 tasks, a half we had fixed before any system saw the tasks. We decided to run the other 24 after seeing those results. The other systems ran all {n_tasks} at once."],
         "grading": ["A task counts only if every part of the answer is right. A program compared each answer with a computed key, and no model judged anything. We gave no credit for speed, length or partly correct work. "
                     "An answer cut off at the output limit counts as a failure and is marked separately."],
@@ -259,10 +259,11 @@ STUDIES = {
                      {"name": "Panda and others, 2026", "url": "https://arxiv.org/abs/2605.00817", "text": "Written arithmetic procedures. Average accuracy fell from 63% at 5 steps to 20% at 95 steps."}],
             "close": "We found no other test that combines long written rules from several kinds of office and systems work, marking in which every part must be right, and the same tasks with and without code. We may have missed one."},
         "toc": [{"id": "measures", "label": "What this test measures"}] + STANDARD_TOC[:-1] + [{"id": "related", "label": "Earlier work"}] + STANDARD_TOC[-1:], "run_rows": WORKDAY_100_RUNS,
-        "versions": [{"version": "1.0", "date": "2026-12-23", "text": "First publication, with six systems."}]},
+        "versions": [{"version": "1.1", "date": "2026-12-24", "text": "Corrected the settings: DeepSeek V4.1 Flash 1214 ran at top-p 1.0, not 0.95 as this page said. No answer or score changed."},
+                     {"version": "1.0", "date": "2026-12-23", "text": "First publication, with six systems."}]},
     "scheduling": {
         "name": "Scheduling & Optimisation", "title": "Scheduling & Optimisation \u00b7 Model evaluations \u00b7 Benchmaxxing", "title_short": "Scheduling & Optimisation: {n_systems_w} systems on {n_tasks} programming tasks",
-        "kind": "main", "date": "2026-12-19", "version": "1.0",
+        "kind": "main", "date": "2026-12-19", "version": "1.1",
         "question": "Can a model write a program that plans builds and restores correctly while capacity keeps changing?",
         "description": "{n_systems_W} systems on {n_tasks} scheduling tasks, each program checked on {program_checks} hidden inputs, with checks passed and how programs failed.",
         "finding": "{top_name} solved {top_k} of {n_tasks} tasks and {second_name} solved {second_k}. The test cannot separate those two, and both are ahead of the other two systems.",
@@ -295,7 +296,7 @@ STUDIES = {
                            "Level 6 adds revisions to the plan and decisions made on partial information. There are six groups of six related tasks: 24 tasks were planned from the start, and the 12 at level 6 were added as a harder second stage.",
                   "items": []},
         "conditions": ["All four systems ran on our own GPUs, the two DeepSeek checkpoints on 18 December 2026 and the other two on 19 December, with one submission per task, high reasoning, no tools and no limit on output length, "
-                       "with " + SETTINGS + ". No system has been tested here through a vendor's client."],
+                       "with temperature 0.7, seed 2718 and a context of 1,048,576 tokens. Top-p was 1.0 for the two DeepSeek checkpoints, because their server fixes it there, and 0.95 for the other two. No system has been tested here through a vendor's client."],
         "grading": ["Each program ran in an isolated Python 3.12 sandbox on 24 inputs the model never saw, with 20 seconds for all of them. A task counts only if all 24 results are right. "
                     "Two solvers, written separately, agreed on every expected result."],
         "methods": [{"id": "groups", "title": "Choice of groups", "text": "We chose the groups after pilot runs on the two DeepSeek checkpoints, and dropped six of twelve candidate groups that both already solved. The set is hard for DeepSeek by design."},
@@ -307,7 +308,8 @@ STUDIES = {
                    "Each system tried each task once, with one seed.",
                    "The systems ran on different engines. Hydra 1 Flash used speculative decoding throughout and Muse Glimmer 1.5 30B BF16 did not."],
         "toc": STANDARD_TOC, "run_rows": SCHEDULING_RUNS,
-        "versions": [{"version": "1.0", "date": "2026-12-19", "text": "Four systems on 36 tasks."}]},
+        "versions": [{"version": "1.1", "date": "2026-12-24", "text": "Corrected the settings: the two DeepSeek checkpoints ran at top-p 1.0, not 0.95 as this page said. No answer or score changed."},
+                     {"version": "1.0", "date": "2026-12-19", "text": "Four systems on 36 tasks."}]},
     "checkpoint-update": {
         "name": "DeepSeek 1017 to 1214", "title": "DeepSeek 1017 to 1214 \u00b7 Model evaluations \u00b7 Benchmaxxing", "title_short": "Checkpoint update: two DeepSeek checkpoints on the same engine",
         "kind": "supporting", "date": "2026-12-19", "version": "1.0",
@@ -378,7 +380,7 @@ STUDIES = {
         "versions": [{"version": "1.0", "date": "2026-12-19", "text": "First publication."}]},
     "wording": {
         "name": "Wording and second tries", "title": "Wording and second tries \u00b7 Model evaluations \u00b7 Benchmaxxing", "title_short": "Wording and second tries: {n_tasks} engineering tasks under {n_conditions_w} conditions",
-        "kind": "supporting", "date": "2026-12-19", "version": "1.0", "baseline": "base",
+        "kind": "supporting", "date": "2026-12-19", "version": "1.1", "baseline": "base",
         "question": "How much of an engineering score is the model, and how much is the wording of the task or the luck of one attempt?",
         "description": "{n_systems_W} systems on the {n_tasks} Workday 3 engineering tasks under {n_conditions_w} conditions, from a second attempt to clearer wording.",
         "finding": "With clearer wording {b} solved {clarified_b} of {n_tasks} tasks instead of {base_b}. Repeating the same prompts also changed results.",
@@ -397,7 +399,7 @@ STUDIES = {
             {"id": "tab-2", "kind": "table", "number": 2, "title": "Follow-up on seven tasks",
              "caption": "{follow_name} run again on the {follow_n_w} engineering tasks it had failed. Stronger shading means more tasks solved."}],
         "tasks": {"intro": "We reran the {n_tasks} engineering tasks from Workday 3 under changed conditions and graded them with the same hidden checks.", "items": []},
-        "conditions": ["Unless a condition says otherwise, the settings are those of Workday 3: high reasoning, " + SETTINGS + ". The clearer wording separated things models had confused, such as when a decision becomes possible and when capacity changes. "
+        "conditions": ["Unless a condition says otherwise, the settings are those of Workday 3: high reasoning, temperature 0.7, seed 2718 and a context of 1,048,576 tokens, with top-p 1.0 for {a} and 0.95 for the others. The clearer wording separated things models had confused, such as when a decision becomes possible and when capacity changes. "
                        "The different endpoint received exactly the same prompt tokens through another interface to the same engine. In the revision condition the model saw its own program, the Python result and one public example, and never the hidden checks. "
                        "The {follow_name} follow-up covers only the {follow_n_w} engineering tasks that system had failed."],
         "grading": ["A task is solved when the program ran and passed all {inputs} inputs and {replays} replay batches."],
@@ -407,7 +409,8 @@ STUDIES = {
                    "{n_tasks_W} tasks is a small sample. Even a gain of {clarified_b_gain_w} with no losses has a p value of {clarified_b_p}.",
                    "None of these runs change the scores in [[workday-3|Workday 3]]."],
         "toc": STANDARD_TOC, "run_rows": WORDING_RUNS,
-        "versions": [{"version": "1.0", "date": "2026-12-19", "text": "First publication."}]},
+        "versions": [{"version": "1.1", "date": "2026-12-24", "text": "Corrected the settings: DeepSeek V4.1 Flash 1214 ran at top-p 1.0, not 0.95 as this page said. No answer or score changed."},
+                     {"version": "1.0", "date": "2026-12-19", "text": "First publication."}]},
 }
 
 CSV_COLUMNS = {
