@@ -331,13 +331,9 @@
    "id": "deepseek-v4-1-flash-1214",
    "name": "DeepSeek V4.1 Flash 1214",
    "run": "local",
-   "added": "2026-12-24",
-   "thinking_level": "max",
-   "highest_level": {
-    "level": "max",
-    "source": "The encoding code published with the model takes a number from 1 to 100, and max is 100."
-   },
-   "outcomes": "111010111111X111111110111111011111000101111111111111"
+   "added": "2026-12-18",
+   "thinking_level": "high",
+   "outcomes": "1111111110111011101110111111111111100111111111111111"
   },
   {
    "id": "mistral-5-flash-preview",

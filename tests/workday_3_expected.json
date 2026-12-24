@@ -87,14 +87,14 @@
   {
    "id": "deepseek-v4-1-flash-1214",
    "name": "DeepSeek V4.1 Flash 1214",
-   "level": "Max",
-   "k": 43,
+   "level": "High",
+   "k": 46,
    "rank": 8,
    "ci": [
-    70.3,
-    90.6
+    77.0,
+    94.6
    ],
-   "outcomes": "111010111111X111111110111111011111000101111111111111"
+   "outcomes": "1111111110111011101110111111111111100111111111111111"
   },
   {
    "id": "mistral-5-flash-preview",
@@ -172,13 +172,13 @@
  "pairs": 91,
  "differ": 40,
  "top": 8,
- "top_missed": 16,
+ "top_missed": 15,
  "informative": 46,
  "solved_by_all": 6,
  "solved_by_none": 0,
  "client_missed": 12,
  "perfect": 4,
- "unusable": 10,
+ "unusable": 9,
  "out_of_context": 2,
  "at_output_limit": 1,
  "default_pair": [
@@ -189,22 +189,22 @@
  "pair_neither": 0,
  "engineering_bands": [
   [
-   44,
+   45,
    56,
-   40,
-   44
+   41,
+   45
   ],
   [
-   53,
+   54,
    84,
-   47,
-   53
+   48,
+   54
   ],
   [
-   30,
+   29,
    56,
-   26,
-   30
+   25,
+   29
   ]
  ],
  "planners": [

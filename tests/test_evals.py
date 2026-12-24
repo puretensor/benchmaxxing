@@ -96,11 +96,21 @@ def test_every_row_says_its_thinking_level(client, built):
     assert [s["name"] for s in v["systems"] if s["level"] == "High"] == high == [r["name"] for r in sorted(v["run_rows"], key=lambda r: [s["id"] for s in d["systems"]].index(r["id"])) if r["level"] == "High"]
     page, index = client.get("/evaluations/workday-3").text, client.get("/evaluations").text
     levels = [s["level"] for s in v["systems"]]
-    assert re.findall(r'<td class="c-lvl">([^<]+)</td>', page) == re.findall(r'<td class="lvl" data-l="Thinking level">([^<]+)</td>', page) == re.findall(r'<td class="c-lvl">([^<]+)</td>', index) == levels
+    cells = lambda html, td: [re.sub(r'<span class="sr">.*?</span>|<[^>]+>', "", x) for x in re.findall(td + r"(.*?)</td>", html)]
+    assert cells(page, '<td class="c-lvl">') == cells(page, '<td class="lvl" data-l="Thinking level">') == cells(index, '<td class="c-lvl">') == levels
     text = re.sub(r"\s+", " ", page).lower()
     assert "at its high reasoning setting" not in text and "every answer from every system" not in text       # untrue once one row holds a later run
     assert {x["thinking_level"] for x in csv.DictReader(io.StringIO(client.get("/evaluations/workday-3.csv").text))} == {s["thinking_level"] for s in d["systems"]}
     assert all(s["level"] is None for s in built["studies"]["workday-100"]["systems"]) and "Thinking level" not in client.get("/evaluations/workday-100").text
+
+
+def test_the_note_at_a_thinking_level_is_true_and_reachable(client, built):
+    notes, rows = evals_content.STUDIES["workday-3"]["level_notes"], {s["id"]: s for s in built["studies"]["workday-3"]["systems"]}
+    assert list(notes) == ["deepseek-v4-1-flash-1214"] and [i for i, s in rows.items() if s["level_note"]] == list(notes)
+    note, s = notes["deepseek-v4-1-flash-1214"], rows["deepseek-v4-1-flash-1214"]
+    assert f'Shown at {s["level"]}, where it solved {s["k"]} of {s["n"]}.' in note
+    page = client.get("/evaluations/workday-3").text
+    assert page.count(f'<button type="button" class="lvl-note" data-tip="{note}">High<span class="sr">. {note}</span></button>') == 2      # Figure 1 and Table 1
 
 
 def test_a_row_counts_as_max_only_when_that_is_verified():

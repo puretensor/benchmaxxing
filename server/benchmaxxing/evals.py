@@ -270,7 +270,7 @@ def workday(d, c):
     sysv = []
     for i, s in enumerate(systems):
         row = {"id": s["id"], "name": s["name"], "run": s["run"], "run_label": RUNS[s["run"]], "added": s["added"], "rank": rk[i],
-               "level": levels[s["id"]][0] if levels else None, "tied": rk.count(rk[i]) > 1, "at_ceiling": tot[i] == T, **score(tot[i], T),
+               "level": levels[s["id"]][0] if levels else None, "level_note": c.get("level_notes", {}).get(s["id"]), "tied": rk.count(rk[i]) > 1, "at_ceiling": tot[i] == T, **score(tot[i], T),
                "bootstrap": interval(boots[i]), "bootstrap_text": "none" if boots[i] is None else interval(boots[i])["text"],
                "by_category": [], "counts": {k: s["outcomes"].count(k) for k in codes}}
         for cat in cats:

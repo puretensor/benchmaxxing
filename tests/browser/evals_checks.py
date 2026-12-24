@@ -107,11 +107,13 @@ def run(pw):
     pg.locator(btn).click(); pg.locator(btn).click()
     out["pin_cleared"] = pg.locator(".is-pin").count() + pg.locator(".ev-pinbar").count()
 
-    # keyboard: one Tab stop for the names of the first figure, and Clear is the next stop after a pin
+    # keyboard: one Tab stop for the names of the first figure, then the note at a thinking level, then Clear after a pin
     pg.goto(B + "/evaluations/workday-3"); pg.wait_for_timeout(500)
     out["tab_stops"] = pg.evaluate("document.querySelectorAll('button.pin[tabindex=\"0\"]').length")
     out["tab_stops_other_figures"] = pg.evaluate("[...document.querySelectorAll('button.pin')].filter(b => b.tabIndex === 0 && !b.closest('#fig-1')).length")
     pg.locator("#fig-1 button.pin").nth(2).focus(); pg.keyboard.press("Enter")
+    pg.keyboard.press("Tab")
+    out["note_by_keyboard"] = pg.evaluate("document.activeElement.className") + ": " + (pg.inner_text(".ev-tip") if pg.locator(".ev-tip:not([hidden])").count() else "")
     pg.keyboard.press("Tab")
     out["clear_next"] = pg.evaluate("document.activeElement.textContent")
     pg.keyboard.press("Escape")
@@ -126,6 +128,10 @@ def run(pw):
     out["cell_sr"] = sorted(set(pg.eval_on_selector_all("#matrix-t td.cell .sr", "xs => xs.map(x => x.textContent)")))
     pt = b.new_context(viewport={"width": 390, "height": 800}, has_touch=True)
     tp = pt.new_page(); tp.goto(B + "/evaluations/workday-3"); tp.wait_for_timeout(400)
+    out["note_taps"] = []
+    for i in range(tp.locator(".lvl-note").count()):
+        n = tp.locator(".lvl-note").nth(i); n.scroll_into_view_if_needed(); tp.wait_for_timeout(150); n.tap(); tp.wait_for_timeout(150)
+        out["note_taps"].append(tp.inner_text(".ev-tip") if tp.locator(".ev-tip:not([hidden])").count() else "")
     c = tp.locator("#matrix-t td.cell.s-failed").first
     c.scroll_into_view_if_needed(); c.tap(); tp.wait_for_timeout(150)
     out["tap_tip"] = tp.inner_text(".ev-tip") if tp.locator(".ev-tip:not([hidden])").count() else ""

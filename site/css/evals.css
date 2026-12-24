@@ -468,6 +468,8 @@
 
   /* ------------------------------------------------------------ highlighting bar and tooltip (js/evals.js) */
   .ev-tip{position:fixed;z-index:60;max-width:min(24rem,calc(100vw - 24px));padding:6px 10px;background:var(--ink);color:var(--bg);font-size:var(--fs-xs);line-height:1.35;pointer-events:none;border-radius:1px}
+  .lvl-note{appearance:none;margin:0;padding:0;border:0;background:none;font:inherit;color:inherit;cursor:help;text-decoration:underline dotted;text-underline-offset:.2em}
+  .lvl-note:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
   .ev-pinbar{position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--bg);border-top:2px solid var(--accent);padding:10px var(--gutter);display:flex;gap:6px 18px;flex-wrap:wrap;align-items:baseline;justify-content:center;font-size:var(--fs-s)}
   .ev-pinbar b{font-weight:650}
   html.ev-has-bar{scroll-padding-bottom:4.5rem}
