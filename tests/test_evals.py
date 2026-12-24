@@ -142,6 +142,7 @@ def test_glm_5_4_is_described_as_it_ran(built):
         return
     row = next(r for r in v["run_rows"] if r["id"] == s["id"])
     assert "our 3-bit build" in s["name"] and "47 of its 75 expert layers at 3 bits" in row["weights"] and "not the model as released" in row["note"] and "122,880 tokens in a context of 131,072" in row["note"]
+    assert 'own limit of 64,000 tokens, which no answer reached' in said
     assert f'except 122,880 tokens for GLM-5.4, which reached it on {s["counts"].get("M", 0)} of its 52 answers' in said and "1,048,576 tokens, or 131,072 for GLM-5.4" in said and "no limit on output length." not in said
 
 
