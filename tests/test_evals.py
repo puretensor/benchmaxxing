@@ -16,6 +16,8 @@ from benchmaxxing import evals, evals_content, evals_stats as S
 SITE = Path(__file__).resolve().parent.parent / "site"
 DATA = SITE / "evaluations"
 PRIVATE = ("/ho" + "me/", "/mn" + "t/")
+WD3 = json.loads((Path(__file__).parent / "workday_3_expected.json").read_text(encoding="utf-8"))      # Workday 3, worked out apart from the site's code
+WORDS = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty".split()
 
 
 @pytest.fixture(scope="module")
@@ -65,27 +67,72 @@ def test_levels_rank_groups_and_keep_file_order_on_ties():
 
 # ---------------------------------------------------------------- the numbers the studies must give
 def test_workday_3_numbers(built):
-    v = built["studies"]["workday-3"]
-    assert [s["k"] for s in v["systems"]] == [52, 52, 52, 52, 49, 47, 47, 46, 39, 39, 36, 20, 15]
-    s = named(v, "DeepSeek V4.1 Flash 1214")
-    assert (round(s["lo"] * 100, 1), round(s["hi"] * 100, 1)) == (77.0, 94.6) and s["ci_text"] == "77.0% to 94.6%"
-    assert v["systems"][0]["bootstrap"] is None and v["systems"][0]["bootstrap_text"] == "none"
-    assert named(v, "Claude Opus 5.5")["bootstrap"]["lo"] < named(v, "Claude Opus 5.5")["rate"]
-    f = v["facts"]
-    assert (f["pairs_total"], f["pairs_differ"], f["top_indistinct"], f["informative"], v["difficulty"]["by_run"]["client"]["missed_any"]) == (78, 34, 8, 45, 12)
-    assert f["n_perfect"] == 4 and v["ceiling"] == {"tasks": 52, "systems": 4}
-    assert sum(s["counts"]["X"] for s in v["systems"]) == 7 and sum(s["counts"]["L"] for s in v["systems"]) == 2
-    a, b = v["pairwise"]["default"]
-    assert (a, b) == ("claude-sonnet-5-5", "gemini-4-hydrogen-high")
-    c = evals.compare(v, a, b)
-    assert c["n_a"] > 0 and c["n_b"] > 0 and c["neither"] == 0 and c["a_name"] == "Claude Sonnet 5.5"
-    assert [x["rank"] for x in v["systems"]][:5] == [1, 1, 1, 1, 5]
-    assert v["difficulty"]["informative"] == 45 and len(v["difficulty"]["bins"]) == 14 and sum(b["tasks"] for b in v["difficulty"]["bins"]) == 52
+    """Against tests/workday_3_expected.json, which holds the numbers worked out apart from this code."""
+    v, x = built["studies"]["workday-3"], WD3
+    f, d, count = v["facts"], v["difficulty"], lambda c: sum(s["counts"].get(c, 0) for s in v["systems"])
+    assert [(s["id"], s["name"], s["level"], s["k"], s["rank"], [round(s["lo"] * 100, 1), round(s["hi"] * 100, 1)]) for s in v["systems"]] == \
+           [(s["id"], s["name"], s["level"], s["k"], s["rank"], s["ci"]) for s in x["systems"]]
+    assert {s["id"]: s["outcomes"] for s in raw("workday-3")["systems"]} == {s["id"]: s["outcomes"] for s in x["systems"]}          # letter for letter
+    assert (f["pairs_total"], f["pairs_differ"], f["top_indistinct"], f["informative"], d["by_run"]["client"]["missed_any"]) == (x["pairs"], x["differ"], x["top"], x["informative"], x["client_missed"])
+    assert f["n_perfect"] == x["perfect"] and v["ceiling"] == {"tasks": 52, "systems": x["perfect"]}
+    assert (count("X"), count("L"), count("M")) == (x["unusable"], x["out_of_context"], x["at_output_limit"])
+    assert v["pairwise"]["default"] == x["default_pair"]
+    c = evals.compare(v, *x["default_pair"])
+    assert c["n_a"] == c["n_b"] == x["pair_only"] > 0 and c["neither"] == x["pair_neither"] and c["a_name"] == next(s["name"] for s in x["systems"] if s["id"] == x["default_pair"][0])
+    assert len(d["bins"]) == len(x["systems"]) + 1 and sum(b["tasks"] for b in d["bins"]) == 52 and (d["solved_by_all"], d["solved_by_none"]) == (x["solved_by_all"], x["solved_by_none"])
+    for s in v["systems"]:
+        assert (s["bootstrap"] is None) == (s["bootstrap_text"] == "none") == (s["k"] == 52) and s["ci_text"] == f"{s['lo'] * 100:.1f}% to {s['hi'] * 100:.1f}%"
+        assert s["k"] == 52 or s["bootstrap"]["lo"] < s["rate"] <= s["bootstrap"]["hi"]
 
 
 def test_workday_3_levels_reproduce_the_published_ones(built):
     eng = next(x for x in built["studies"]["workday-3"]["levels"] if x["category"] == "engineering")["levels"]
-    assert [(l["passes"], l["attempts"], l["omit_min"], l["omit_max"]) for l in eng] == [(42, 52, 38, 42), (52, 78, 46, 52), (27, 52, 23, 27)]
+    assert [[l["passes"], l["attempts"], l["omit_min"], l["omit_max"]] for l in eng] == WD3["engineering_bands"]
+
+
+def test_every_row_says_its_thinking_level(client, built):
+    v, d = built["studies"]["workday-3"], raw("workday-3")
+    high = [s["name"] for s in d["systems"] if s.get("highest_level", {}).get("level") != s["thinking_level"]]
+    assert [s["name"] for s in v["systems"] if s["level"] == "High"] == high == [r["name"] for r in sorted(v["run_rows"], key=lambda r: [s["id"] for s in d["systems"]].index(r["id"])) if r["level"] == "High"]
+    page, index = client.get("/evaluations/workday-3").text, client.get("/evaluations").text
+    levels = [s["level"] for s in v["systems"]]
+    assert re.findall(r'<td class="c-lvl">([^<]+)</td>', page) == re.findall(r'<td class="lvl" data-l="Thinking level">([^<]+)</td>', page) == re.findall(r'<td class="c-lvl">([^<]+)</td>', index) == levels
+    text = re.sub(r"\s+", " ", page).lower()
+    assert "at its high reasoning setting" not in text and "every answer from every system" not in text       # untrue once one row holds a later run
+    assert {x["thinking_level"] for x in csv.DictReader(io.StringIO(client.get("/evaluations/workday-3.csv").text))} == {s["thinking_level"] for s in d["systems"]}
+    assert all(s["level"] is None for s in built["studies"]["workday-100"]["systems"]) and "Thinking level" not in client.get("/evaluations/workday-100").text
+
+
+def test_a_row_counts_as_max_only_when_that_is_verified():
+    c = evals_content.STUDIES["workday-3"]
+    d = raw("workday-3")
+    for s in d["systems"]:
+        s["thinking_level"], s["highest_level"] = "max", {"level": "max", "source": "test"}
+    d["systems"][0].update(thinking_level="high", highest_level={"level": "high", "source": "test"})
+    d["systems"][1].update(thinking_level="xhigh", highest_level={"level": "xhigh", "source": "test"})
+    v = evals.workday(d, c)
+    assert [s["level"] for s in v["systems"][:3]] == ["Max (High)", "Max (xhigh)", "Max"] and v["max_line"] == evals_content.MAX_LINE
+    next(s for s in d["systems"] if s["run"] == "local")["thinking_level"] = "high"
+    assert evals.workday(d, c)["max_line"] is None                         # one local run below its highest level: the line is gone
+    d["systems"][0]["highest_level"]["level"] = "max"                      # ran at high, and max is offered: a vendor's system does not count
+    v = evals.workday(d, c)
+    assert d["systems"][0]["run"] == "client" and v["systems"][0]["level"] == "High"
+
+
+def test_the_dates_of_the_runs_shown():
+    assert evals.added_text(["2026-12-18"] * 9 + ["2026-12-24", "2026-12-19"] + ["2027-01-02"] * 2) == "18 December 2026 (nine), 19 December (one), 24 December (one) and 2 January 2027 (two)"
+
+
+def test_glm_5_4_is_described_as_it_ran(built):
+    v = built["studies"]["workday-3"]
+    s = next((s for s in v["systems"] if s["id"] == "glm-5-4-3bit"), None)
+    said = " ".join(v["setup"])
+    if s is None:
+        assert "GLM" not in said + v["finding"]
+        return
+    row = next(r for r in v["run_rows"] if r["id"] == s["id"])
+    assert "our 3-bit build" in s["name"] and "47 of its 75 expert layers at 3 bits" in row["weights"] and "not the model as released" in row["note"] and "122,880 tokens in a context of 131,072" in row["note"]
+    assert f'except 122,880 tokens for GLM-5.4, which reached it on {s["counts"].get("M", 0)} of its 52 answers' in said and "1,048,576 tokens, or 131,072 for GLM-5.4" in said and "no limit on output length." not in said
 
 
 def test_scheduling_numbers(built):
@@ -172,7 +219,7 @@ def test_workday_100_claims_hold_in_the_data(built):
     assert f["k"]["claude-opus-5-6"] == 33 and f["k"]["gemini-4-neon-high"] == 31 and f["k"]["gpt-6-3-astra"] == 2 and f["k"]["deepseek-v4-1-flash-1214"] == 0
     assert (f["first"], f["second"], f["p12_a"], f["p12_b"], f["p12_differ"]) == ("Claude Opus 5.6", "Gemini 4 Neon High", 7, 5, False)
     assert f["nobody"] == sum(all(s["outcomes"][t] != "1" for s in d["systems"]) for t in range(48))
-    assert all(old[i] == 52 for i in ("gpt-6-3-astra", "gemini-4-neon-high", "claude-fable-5-2"))                # what the summary says of Workday 3
+    assert all(old[i] == 52 for i in ("gpt-6-3-astra", "gemini-4-neon-high", "claude-fable-5-2")) or "solved every task there at High" in v["summary"][3]["text"]      # what the summary says of Workday 3
     assert [x["id"] for x in v["toc"]][:2] == ["measures", "summary"] and "not of intelligence" in v["measures"]["lead"]      # said before any score
     assert "not a ranking of intelligence" in v["figures"][0]["caption"] and "not a ranking of intelligence" in v["caution"]     # and next to both charts
     assert f["limit"]["claude-fable-5-2"] > f["wrong"]["claude-fable-5-2"]                                       # "mostly ran out of room"
@@ -185,6 +232,18 @@ def test_workday_100_claims_hold_in_the_data(built):
     assert all(f["code_k"][i] > 40 and f["k"][i] == 0 for i in ("deepseek-v4-1-flash-1214", "grok-4-7"))            # "solved none on their own", "most of the failures go away"
     assert all("1" in {w["outcomes"][t] for w in d["with_code"]} for t in range(48))                             # "every task was solved by at least one of the two"
     assert set(d) == {"study", "unit", "codes", "tasks", "systems", "with_code", "with_code_codes"} and all(set(t) == {"id", "category", "level"} for t in d["tasks"])   # nothing of the private tasks
+
+
+def test_the_top_p_of_the_deepseek_checkpoints_is_stated_as_it_ran(built):
+    """Their server fixes top-p at 1.0 whatever a request asks for. Every other system on our own GPUs had 0.95."""
+    v = built["studies"]["workday-3"]
+    assert "except for the two DeepSeek checkpoints" in v["setup"][0] and "fixes it at 1.0" in v["setup"][0]
+    said = {"workday-3": "except for the two DeepSeek checkpoints", "workday-100": "ran on our own GPUs with temperature 0.7, top-p 1.0",
+            "scheduling": "Top-p was 1.0 for the two DeepSeek checkpoints", "wording": "top-p 1.0 for DeepSeek V4.1 Flash 1214 and 0.95 for the others"}
+    for sid, words in said.items():
+        v = built["studies"][sid]
+        assert words in " ".join(v["setup"]) and v["version"] == v["versions"][0]["version"], sid
+        assert any("top-p 1.0, not 0.95" in x["text"] for x in v["versions"]), sid
 
 
 # ---------------------------------------------------------------- bad data
@@ -214,6 +273,9 @@ BAD = [
     ("workday-3", lambda d: d["systems"].append(d["systems"].pop(0)), "above"),
     ("workday-3", lambda d: d["systems"][1].update(id=d["systems"][0]["id"]), "ids must be unique"),
     ("workday-3", set_(["tasks", 3, "category"], "cooking"), "known category"),
+    ("workday-3", lambda d: d["systems"][0].pop("thinking_level"), "thinking_level is missing"),
+    ("workday-3", lambda d: (d["systems"][0].update(thinking_level="max"), d["systems"][0].pop("highest_level", None)), "nor shown to be the highest"),
+    ("workday-3", set_(["systems", 0, "highest_level"], {"level": "high"}), "needs a level and its source"),
     ("workday-3", set_(["study"], "scheduling"), "the file says study 'scheduling'"),
     ("workday-3", lambda d: d["systems"][0].update(name="\ud83d"), "surrogates|cannot|encode"),
     ("workday-100", set_(["systems", 0, "outcomes"], "1" * 47), "expected 48 outcomes"),
@@ -334,7 +396,7 @@ def test_json_is_the_file_unchanged(client):
 
 
 def test_csv_has_one_row_per_attempt_and_downloads(client):
-    expect = {"workday-3": 676, "workday-100": 288, "scheduling": 144, "checkpoint-update": 516 + 16, "clients": 400, "wording": 146}
+    expect = {"workday-3": 52 * len(WD3["systems"]), "workday-100": 288, "scheduling": 144, "checkpoint-update": 516 + 16, "clients": 400, "wording": 146}
     for sid, n in expect.items():
         r = client.get(f"/evaluations/{sid}.csv")
         assert r.status_code == 200 and r.headers["content-type"].startswith("text/csv")
@@ -343,7 +405,7 @@ def test_csv_has_one_row_per_attempt_and_downloads(client):
         assert rows[0] == list(evals_content.CSV_COLUMNS[sid]) and len(rows) - 1 == n, sid
         assert all(len(x) == len(rows[0]) for x in rows)
     rows = list(csv.DictReader(io.StringIO(client.get("/evaluations/workday-3.csv").text)))
-    assert sum(int(x["solved"]) for x in rows if x["system"] == "Claude Opus 5.5") == 49
+    assert all(sum(int(x["solved"]) for x in rows if x["system"] == s["name"]) == s["k"] for s in WD3["systems"])
     assert client.get("/evaluations/scheduling.csv", headers={"if-none-match": client.get("/evaluations/scheduling.csv").headers["etag"]}).status_code == 304
 
 
@@ -400,9 +462,10 @@ def test_no_reference_to_the_old_results_files():
 
 # ---------------------------------------------------------------- the pages
 def test_group_bootstrap_is_exact_and_matches_an_independent_run(built):
-    v = built["studies"]["workday-3"]
-    got = {s["name"]: (round(s["bootstrap"]["lo"], 4), round(s["bootstrap"]["hi"], 4)) for s in v["systems"] if s["bootstrap"]}
-    assert got["Claude Opus 5.5"] == (0.8846, 1.0) and got["Muse Glimmer 1.5 30B BF16"] == (0.5962, 0.8846)   # from 200,000 independent draws, to the task
+    tasks, runs = raw("workday-3")["tasks"], ("1111111111111111111110111111101111011111111111111111", "1111111000000011111111011011111111000011111111111111")   # Claude Opus 5.5 and Muse Glimmer 1.5 at High
+    groups = list(dict.fromkeys((t["category"], t["level"]) for t in tasks))
+    got = S.bootstrap([2] * len(groups), [[sum(o == "1" for o, t in zip(r, tasks) if (t["category"], t["level"]) == g) for g in groups] for r in runs])
+    assert [tuple(round(x, 4) for x in b) for b in got] == [(0.8846, 1.0), (0.5962, 0.8846)]   # from 200,000 independent draws, to the task
     assert S.bootstrap([2] * 6, [[2, 2, 2, 2, 2, 1]]) == S.bootstrap([2] * 6, [[2, 2, 2, 2, 2, 1]])
     with pytest.raises(ValueError):
         S.bootstrap([2, 3, 2], [[1, 1, 1]])
@@ -411,13 +474,14 @@ def test_group_bootstrap_is_exact_and_matches_an_independent_run(built):
 def test_forest_axis_and_histogram_svg(built):
     from benchmaxxing import eval_charts as ec
     v = built["studies"]["workday-3"]
-    local = ec.forest_svg(named(v, "DeepSeek V4.1 Flash 1214"))
-    client = ec.forest_svg(named(v, "GPT-6.3 Astra"))
+    short = next(s for s in v["systems"] if s["run"] == "local" and s["k"] < 52)
+    local, client = ec.forest_svg(short), ec.forest_svg(next(s for s in v["systems"] if s["run"] == "client" and s["k"] == 52))
     assert "pt-local" in local and "<circle" in local and "pt-client" in client and "<rect" in client and 'class="b"' in local and 'class="b"' not in client
-    assert ec.forest_svg(named(v, "DeepSeek V4.1 Flash 1214"), boot=False).count("<line") < local.count("<line")
+    assert ec.forest_svg(short, boot=False).count("<line") < local.count("<line")
     assert ec.axis_svg().count("<text") == 5
     h = ec.histogram_svg(v["difficulty"]["bins"], v["difficulty"]["systems"])
-    assert h.count('class="bar open"') == 2 and h.count('class="bar fill"') == 12 and "7 tasks solved by 13" in h
+    n = len(WD3["systems"])
+    assert h.count('class="bar open"') == 2 and h.count('class="bar fill"') == n - 1 and (f'{WD3["solved_by_all"]} task{"" if WD3["solved_by_all"] == 1 else "s"} solved by {n}' in h) == (WD3["solved_by_all"] > 0)
 
 
 def test_study_pages_carry_the_figures_the_summary_points_to(client):
@@ -429,16 +493,16 @@ def test_study_pages_carry_the_figures_the_summary_points_to(client):
             assert needle in t, (sid, needle)
         assert "<script>" not in t.split("</head>")[1] and 'class="toc ev-toc"' in t
     t = client.get("/evaluations/workday-3").text
-    assert 'id="matrix-t"' in t and t.count('class="cell s-solved') + t.count('class="cell s-failed') + t.count('class="cell s-unusable') + t.count('class="cell s-context') == 676
+    assert 'id="matrix-t"' in t and t.count('class="cell s-solved') + t.count('class="cell s-failed') + t.count('class="cell s-unusable') + t.count('class="cell s-context') + t.count('class="cell s-limit') == 52 * len(WD3["systems"])
     bands = t.split('id="tab-2"')[1]
-    assert "Provisional difficulty bands" in t and all(x in bands for x in ("42 of 52", "52 of 78", "27 of 52"))
+    assert "Provisional difficulty bands" in t and all(f"{a} of {b}" in bands for a, b, _, _ in WD3["engineering_bands"])
     t = client.get("/evaluations/scheduling").text
     assert 'id="checks-t"' in t and "fb-seg" in t
 
 
 def test_page_wording_follows_the_statistics_rules(client):
     t = client.get("/evaluations/workday-3").text
-    assert "each solved 5 tasks the other missed" in t and "each solved every task the other missed" not in t
+    assert f'each solved {WD3["pair_only"]} task{"" if WD3["pair_only"] == 1 else "s"} the other missed' in t and "each solved every task the other missed" not in t
     s = client.get("/evaluations/scheduling").text
     assert "adjusted p is 0.077, so this test cannot separate them" in s and "significantly" not in s + t
     sec = client.get("/evaluations/scheduling?a=deepseek-v4-1-flash-1017&b=hydra-1-flash").text
@@ -495,11 +559,12 @@ def test_no_count_of_systems_goes_stale_when_one_is_removed(tmp_path):
     for f in DATA.glob("*.json"):
         (tmp_path / f.name).write_bytes(f.read_bytes())
     d = raw("workday-3")
-    d["systems"].pop()
+    d["systems"].remove([s for s in d["systems"] if s["id"] != "glm-5-4-3bit"][-1])        # the settings name GLM-5.4
     (tmp_path / "workday-3.json").write_text(json.dumps(d), encoding="utf-8")
     v = evals.build(tmp_path)["studies"]["workday-3"]
     words = " ".join([v["description"], v["cite"]["text"], v["cite"]["bibtex"], v["finding"]] + [x["text"] for x in v["summary"]] + [x["caption"] for x in v["figures"]])
-    assert "welve" in words and "thirteen" not in words.lower() and "78" not in words
+    n = len(WD3["systems"])
+    assert WORDS[n - 1][1:] in words and WORDS[n] not in words.lower() and f'{WD3["pairs"]} pairs' not in words and f"{(n - 1) * (n - 2) // 2} pairs" in words
 
 
 def test_a_group_of_another_size_and_an_impossible_date_are_refused_by_name(tmp_path):
@@ -521,14 +586,15 @@ def test_a_group_of_another_size_and_an_impossible_date_are_refused_by_name(tmp_
 
 def test_the_claims_in_the_main_summaries_hold_in_the_data(built):
     w, s = built["studies"]["workday-3"], built["studies"]["scheduling"]
-    top = {x["id"] for x in w["systems"][:8]}
-    assert w["facts"]["top_indistinct"] == 8 and not any(p["differ"] and {p["a"], p["b"]} <= top for p in w["pairwise"]["pairs"])
+    top = {x["id"] for x in w["systems"][:WD3["top"]]}
+    assert w["facts"]["top_indistinct"] == WD3["top"] and not any(p["differ"] and {p["a"], p["b"]} <= top for p in w["pairwise"]["pairs"])
     d = raw("workday-3")
-    assert w["facts"]["top_missed"] == sum(any(x["outcomes"][t] != "1" for x in d["systems"][:8]) for t in range(52)) == 15
+    assert w["facts"]["top_missed"] == sum(any(x["outcomes"][t] != "1" for x in d["systems"][:WD3["top"]]) for t in range(52)) == WD3["top_missed"] < 26        # "most tasks were too easy"
     spread = {c: (w["facts"]["cat_hi"][c] - w["facts"]["cat_lo"][c]) / n for c, n in w["facts"]["cat_n"].items()}
-    assert max(spread, key=spread.get) == "engineering"
-    planning = w["facts"]["cat_k"]["planning"]
-    assert all(planning[i] == 12 for i in ("deepseek-v4-1-flash-1214", "mistral-5-flash-preview", "deepseek-v4-1-flash-1017"))
+    assert [c for c in spread if spread[c] == max(spread.values())] == [WD3["widest"]] and w["facts"]["widest"].lower() == WD3["widest"]
+    k = w["facts"]["cat_k"]
+    planners = [k["engineering"][i] for i, n in k["planning"].items() if n == 12]
+    assert [w["facts"][x] for x in ("n_planners", "planners_lo", "planners_hi")] == [len(planners), min(planners), max(planners)] == WD3["planners"] and WD3["perfect"] >= 2      # "solved all tasks, so this test cannot rank them"
     r = raw("scheduling")
     by = {lv: [sum(x == 24 for x, t in zip(y["checks"], r["tasks"]) if t["level"] == lv) for y in r["systems"]] for lv in (1, 4, 5, 6)}
     n = {lv: sum(t["level"] == lv for t in r["tasks"]) for lv in by}

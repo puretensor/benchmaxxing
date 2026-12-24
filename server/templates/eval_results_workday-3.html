@@ -3,7 +3,8 @@
 {% set chosen = [cmp.a, cmp.b] if cmp and not cmp.is_default and not cmp.same|default(false) else [] %}
 {% set f = study.facts %}
 {% set runs = study.systems|map(attribute='run')|unique|list %}
-<p class="prose ev-guide">Each system tried each task once, and a task counts as solved only when every check passes.</p>
+{% if study.max_line %}<p class="prose ev-guide"><strong>{{ study.max_line }}</strong></p>
+{% endif %}<p class="prose ev-guide">Each score comes from one try per task, and a task counts as solved only when every check passes.</p>
 
 {% call figure(study, 'fig-1') %}
   {{ run_key(runs, true, study.systems|selectattr('bootstrap')|list|length > 0) }}
@@ -15,7 +16,8 @@
   {{ shaded_table(tc[1], tc[0], total='All tasks', tid='tab-1-t') }}
 {% endcall %}
 
-{% call figure(study, 'fig-2', 'fig-matrix') %}
+{# has-both: some answers ran out of context and some stopped at an output limit, so the two get different marks #}
+{% call figure(study, 'fig-2', 'fig-matrix' ~ (' has-both' if study.codes|selectattr('state', 'in', ['context', 'limit'])|list|length > 1 else '')) %}
   {{ run_key(runs, false) }}
   {{ attempts_matrix(study, chosen) }}
 {% endcall %}

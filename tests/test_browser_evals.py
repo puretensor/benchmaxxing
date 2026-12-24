@@ -47,11 +47,11 @@ def test_the_names_are_one_tab_stop_and_clear_is_next(seen):
 
 
 def test_matrix_headers_keep_their_role_and_cells_work_by_keyboard_and_touch(seen):
-    assert all(r is None for r in seen["matrix_roles"]) and len(seen["matrix_roles"]) == 13
+    assert all(r is None for r in seen["matrix_roles"]) and len(seen["matrix_roles"]) == len(evals.build(DATA)["studies"]["workday-3"]["systems"])
     assert seen["matrix_tabstops"] == 1 and seen["focus_tip"].count(":") >= 2
     assert seen["tap_tip"].count(":") >= 2
     assert seen["phone_matrix_buttons"] == 0      # too narrow to be a target: the names in Figure 1 do the job
-    assert set(seen["cell_sr"]) <= {"solved", "delivered, at least one check failed", "no usable answer", "ran out of context"}
+    assert set(seen["cell_sr"]) <= {"solved", "delivered, at least one check failed", "no usable answer", "ran out of context", "stopped at the output limit"}
 
 
 def test_short_screens_do_not_lose_the_viewport_to_sticky_parts(seen):

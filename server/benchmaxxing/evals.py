@@ -19,6 +19,7 @@ PAIRED = ("workday-3", "workday-100", "scheduling")   # studies with the two-sys
 DATE = re.compile(r"\d{4}-\d{2}-\d{2}$")
 NEAR = 18   # checks passed, of 24, that the text calls close
 STATES = {"1": "solved", "0": "failed", "X": "unusable", "T": "unusable", "L": "context", "M": "limit"}
+MONTHS = "January February March April May June July August September October November December".split()
 PAST = 128_000   # the smallest output limit any system had, in tokens
 
 
@@ -67,6 +68,16 @@ def signed(x, spec="d"):
     return format(x, "+" + spec).replace("-", "\u2212")
 
 
+def added_text(dates):
+    """When the runs shown were added, and how many each time: "18 December 2026 (ten) and 19 December (three)"."""
+    out, year = [], None
+    for x in sorted(set(dates)):
+        d, n = date.fromisoformat(x), dates.count(x)
+        out.append(f'{d.day} {MONTHS[d.month - 1]}{"" if d.year == year else f" {d.year}"} ({WORDS[n] if n < len(WORDS) else n})')
+        year = d.year
+    return names_text(out)
+
+
 def names_text(names):
     return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
 
@@ -105,13 +116,31 @@ def check_systems(study, systems, kind=True):
             need(study, is_date(s.get("added")), f'{s["name"]}: added must be a date like 2026-12-18')
 
 
-def run_rows(study, systems, content):
+def thinking(study, systems):
+    """For a study whose data states the thinking level of its runs: {system id: (what the page shows, whether that is the system's highest level)}.
+    None for the other studies. A run counts as being at the highest level only when `highest_level` names that level and where it was checked,
+    whatever the level is called. Any other run must be at "high", because the page has words for no other case."""
+    if not any("thinking_level" in s for s in systems):
+        return None
+    out = {}
+    for s in systems:
+        level, top = s.get("thinking_level"), s.get("highest_level")
+        need(study, isinstance(level, str) and level, f'{s["name"]}: thinking_level is missing')
+        need(study, top is None or isinstance(top, dict) and set(top) == {"level", "source"} and all(isinstance(v, str) and v for v in top.values()),
+             f'{s["name"]}: highest_level needs a level and its source')
+        highest = top is not None and top["level"] == level
+        need(study, highest or level == "high", f'{s["name"]}: thinking_level {level!r} is neither "high" nor shown to be the highest (highest_level)')
+        out[s["id"]] = ("High" if not highest else "Max" if level == "max" else f'Max ({"High" if level == "high" else level})', highest)
+    return out
+
+
+def run_rows(study, systems, content, levels=None):
     rows = content["run_rows"]
     missing = [s["name"] for s in systems if s["id"] not in rows]
     need(study, not missing, f"no run conditions written for {missing[0] if missing else ''}")
     out = [{"id": s["id"], "name": s["name"], "run": s.get("run"), "run_label": RUNS.get(s.get("run")),
-            "added": s.get("added"), **rows[s["id"]]} for s in systems]
-    how = lambda r: tuple(r[k] for k in ("where", "software", "weights", "decoding", "note"))
+            "added": s.get("added"), "level": levels[s["id"]][0] if levels else "", **rows[s["id"]]} for s in systems]
+    how = lambda r: tuple(r[k] for k in ("where", "level", "software", "weights", "decoding", "note"))
     first = [how(r) for r in out]
     return sorted(out, key=lambda r: first.index(how(r)))   # systems run the same way stand together, so the table can merge them
 
@@ -223,6 +252,7 @@ def workday(d, c):
     for t in tasks:
         need(st, t.get("category") in c["categories"] and type(t.get("level")) is int and t["level"] >= 1, f'{t.get("id")}: needs a known category and a level')
     check_systems(st, systems)
+    levels = thinking(st, systems)
     for s in systems:
         check_string(st, s["name"], s["outcomes"], len(tasks), codes)
     tot = [s["outcomes"].count("1") for s in systems]
@@ -240,7 +270,7 @@ def workday(d, c):
     sysv = []
     for i, s in enumerate(systems):
         row = {"id": s["id"], "name": s["name"], "run": s["run"], "run_label": RUNS[s["run"]], "added": s["added"], "rank": rk[i],
-               "tied": rk.count(rk[i]) > 1, "at_ceiling": tot[i] == T, **score(tot[i], T),
+               "level": levels[s["id"]][0] if levels else None, "tied": rk.count(rk[i]) > 1, "at_ceiling": tot[i] == T, **score(tot[i], T),
                "bootstrap": interval(boots[i]), "bootstrap_text": "none" if boots[i] is None else interval(boots[i])["text"],
                "by_category": [], "counts": {k: s["outcomes"].count(k) for k in codes}}
         for cat in cats:
@@ -274,16 +304,23 @@ def workday(d, c):
              "next_k": next((k for k in tot if k < tot[0]), tot[0]),
              "top_missed": sum(1 for t in range(T) if not all(solved[i][t] for i in range(pw["top_indistinct"]))), "pair_a": systems[da]["name"], "pair_b": systems[db]["name"],
              "pair_a_k": tot[da], "pair_b_k": tot[db],
-             "best_k": tot[0], "worst_k": tot[-1]}
+             "best_k": tot[0], "worst_k": tot[-1], "added": added_text([s["added"] for s in systems]), "at_limit": {s["id"]: s["outcomes"].count("M") for s in systems}}
     dpair = next(p for p in pw["pairs"] if (p["a"], p["b"]) == tuple(pw["default"]))
-    facts.update(pair_only_a=dpair["n_a"], pair_only_b=dpair["n_b"], pair_p_adj=dpair["p_adj_text"],
+    if {"engineering", "planning"} <= set(cats):          # what the systems that solved all of planning did in engineering
+        plan, eng = cats.index("planning"), cats.index("engineering")
+        full = [r["by_category"][eng]["k"] for r in sysv if r["by_category"][plan]["k"] == r["by_category"][plan]["n"]]
+        facts.update(n_planners=len(full), planners_lo=min(full, default=0), planners_hi=max(full, default=0))
+    facts.update(pair_only=f'{dpair["n_a"]} task{"" if dpair["n_a"] == 1 else "s"}', pair_only_a=dpair["n_a"], pair_only_b=dpair["n_b"], pair_p_adj=dpair["p_adj_text"],
                  cat_n={c["id"]: c["tasks"] for c in categories}, cat_k={c["id"]: {r["id"]: r["by_category"][j]["k"] for r in sysv} for j, c in enumerate(categories)},
                  cat_lo={c["id"]: min(r["by_category"][j]["k"] for r in sysv) for j, c in enumerate(categories)},
                  cat_hi={c["id"]: max(r["by_category"][j]["k"] for r in sysv) for j, c in enumerate(categories)})
+    w = max(categories, key=lambda c: (facts["cat_hi"][c["id"]] - facts["cat_lo"][c["id"]]) / c["tasks"])          # the category in which the shares solved lie furthest apart
+    facts.update(widest=w["name"], widest_lo=facts["cat_lo"][w["id"]], widest_hi=facts["cat_hi"][w["id"]], widest_n=w["tasks"])
     return {"systems": sysv, "categories": categories, "ceiling": {"tasks": T, "systems": perfect}, "matrix": matrix, "pairwise": pw,
             "difficulty": dif, "levels": lv, "codes": [{"code": k, "state": STATES[k], "text": v} for k, v in codes.items()],
             "groups": {"count": len(gkeys), "size": gsize[0] if len(set(gsize)) == 1 else None},
-            "run_rows": run_rows(st, systems, c), "facts": facts, "attempts": N * T,
+            "run_rows": run_rows(st, systems, c, levels), "facts": facts, "attempts": N * T,
+            "max_line": C.MAX_LINE if levels and all(levels[s["id"]][1] for s in systems if s["run"] == "local") else None,
             "updated": max(s["added"] for s in systems)}
 
 
@@ -563,7 +600,7 @@ def csv_text(study, d):
     if study in ("workday-3", "workday-100"):
         for s in d["systems"]:
             for t, o in zip(d["tasks"], s["outcomes"]):
-                rows.append([s["name"], s["run"], t["id"], t["category"], t["level"], o, d["codes"][o], int(o == "1")])
+                rows.append([s["name"], s["run"], t["id"], t["category"], t["level"], o, d["codes"][o], int(o == "1")] + ([s["thinking_level"]] if "thinking_level" in header else []))
     elif study == "scheduling":
         for s in d["systems"]:
             for t, x, e in zip(d["tasks"], s["checks"], s["ends"]):
@@ -654,7 +691,7 @@ def cite(c, sid, title):
 def index_view(studies):
     def card(sid):
         v = studies[sid]
-        return {"id": sid, "path": v["path"], "name": v["name"], "question": v["question"], "finding": v["finding"], "caution": v["caution"],
+        return {"id": sid, "path": v["path"], "name": v["name"], "question": v["question"], "finding": v["finding"], "caution": v["caution"], "max_line": v.get("max_line"),
                 "design": [x for x in v["facts_row"]], "systems": v.get("systems"), "ceiling": v.get("ceiling"), "anchor": sid}
     ix = C.INDEX
     return {"title": ix["title"], "intro": ix["intro"], "difference": ix["difference"], "main": [card(s) for s in ix["main"]],

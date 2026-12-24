@@ -25,7 +25,7 @@
     <figure class="ev-study-fig fig" aria-label="{{ s.name }}: tasks solved by each system" aria-describedby="{{ s.id }}-c">
       {{ run_key(s.systems|map(attribute='run')|unique|list, true, false) }}
       {{ forest({'systems': s.systems, 'ceiling': s.ceiling, 'name': s.name}, compact=true, id='ix-' ~ s.id) }}
-      <figcaption id="{{ s.id }}-c">Tasks solved out of {{ s.ceiling.tasks }}, with the 95% interval of each score.{% if s.caution %} {{ s.caution }}{% endif %}</figcaption>
+      <figcaption id="{{ s.id }}-c">Tasks solved out of {{ s.ceiling.tasks }}, with the 95% interval of each score.{% if s.max_line %} {{ s.max_line }}{% endif %}{% if s.caution %} {{ s.caution }}{% endif %}</figcaption>
     </figure>
   </section>
   {% endfor %}

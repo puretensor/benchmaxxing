@@ -82,6 +82,7 @@
   .forest tbody .c-sys{padding-block:4px}
   .forest .c-sys .rm{margin-right:9px;position:relative;top:-1px}
   .forest .c-sys .nm{overflow-wrap:break-word}
+  .forest .c-lvl{width:84px;padding-right:8px;font-size:.875rem;color:var(--ink2)}
   .forest .c-plot{padding:0 12px}
   .forest thead .c-plot{padding-bottom:0;border-bottom:1px solid var(--rule)}
   .forest .c-num{width:72px;text-align:right;white-space:nowrap;padding-left:6px}
@@ -117,6 +118,7 @@
     .fx:not(.fx-compact) .forest tbody tr{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;padding:5px 0 3px}
     .fx:not(.fx-compact) .forest .c-rank{flex:none;width:1.5em;padding:0}
     .fx:not(.fx-compact) .forest .c-sys,.fx:not(.fx-compact) .forest tbody .c-sys{flex:1 1 0;min-width:0;width:auto;padding:0}
+    .fx:not(.fx-compact) .forest .c-lvl{flex:none;width:auto;padding:0}
     .fx:not(.fx-compact) .forest .c-num{flex:none;width:auto;padding:0;order:2}
     .fx:not(.fx-compact) .forest tbody .c-plot{order:3}
     .fx:not(.fx-compact) .forest .c-ci{order:4}
@@ -136,6 +138,7 @@
     .fx-compact .forest tbody tr{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;padding:5px 0 3px}
     .fx-compact .forest .c-rank{flex:none;width:1.5em;padding:0}
     .fx-compact .forest .c-sys,.fx-compact .forest tbody .c-sys{flex:1 1 0;min-width:0;width:auto;padding:0}
+    .fx-compact .forest .c-lvl{flex:none;width:auto;padding:0}
     .fx-compact .forest .c-num{flex:none;width:auto;padding:0;order:2}
     .fx-compact .forest tbody .c-plot{order:3}
     .fx-compact .forest .c-ci{order:4}
@@ -186,6 +189,9 @@
   @container (max-width:560px){
     .shade{table-layout:fixed}
     .shade thead th.c-sys{width:34%}
+    .shade:has(.lvl) thead th.c-sys{width:31%}
+    .shade thead th.lvl{width:15%}
+    .shade td.lvl{padding-inline:2px;font-size:var(--fs-xs)}
     .shade th,.shade td{padding-inline:4px}
     .shade thead th.num{vertical-align:bottom;padding-bottom:8px}
     .shade .hl{writing-mode:vertical-rl;transform:rotate(180deg);margin-inline:auto;white-space:nowrap}
@@ -257,6 +263,7 @@
   .s-failed::before,.cm.s-failed{border:1.75px solid var(--ink)}
   .s-unusable::before,.cm.s-unusable{border:1.75px solid var(--ink);background:linear-gradient(to top right,transparent calc(50% - 1px),var(--ink) calc(50% - 1px),var(--ink) calc(50% + 1px),transparent calc(50% + 1px))}
   :is(.s-context,.s-limit)::before,.cm:is(.s-context,.s-limit){border:1.75px solid var(--ink);background:linear-gradient(to top,var(--ink) 50%,transparent 50%)}
+  .has-both .s-limit::before,.has-both .cm.s-limit{background:linear-gradient(to right,var(--ink) 50%,transparent 50%)}
   .cell.is-hl{background:var(--hover)}
   @container (max-width:560px){
     .mx .c-by{display:none}
@@ -549,6 +556,7 @@
   .s-failed::before,.cm.s-failed{background:Canvas}
   .s-unusable::before,.cm.s-unusable{background:linear-gradient(to top right,Canvas calc(50% - 1.5px),CanvasText calc(50% - 1.5px),CanvasText calc(50% + 1.5px),Canvas calc(50% + 1.5px))}
   :is(.s-context,.s-limit)::before,.cm:is(.s-context,.s-limit){background:linear-gradient(to top,CanvasText 50%,Canvas 50%)}
+  .has-both .s-limit::before,.has-both .cm.s-limit{background:linear-gradient(to right,CanvasText 50%,Canvas 50%)}
   .pm .dif.dn,.pk.dn{forced-color-adjust:none;border:2px solid CanvasText;background:Canvas;box-shadow:none}
   .pm .dif.up,.pk.up{forced-color-adjust:none;background:CanvasText;color:Canvas}
   .pk.no{forced-color-adjust:none;background:Canvas;border:1px dashed CanvasText;outline:0}
