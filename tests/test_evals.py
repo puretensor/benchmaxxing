@@ -142,6 +142,7 @@ def test_glm_5_4_is_described_as_it_ran(built):
         return
     row = next(r for r in v["run_rows"] if r["id"] == s["id"])
     assert "our 3-bit build" in s["name"] and "47 of its 75 expert layers at 3 bits" in row["weights"] and "not the model as released" in row["note"] and "122,880 tokens in a context of 131,072" in row["note"]
+    assert 'own limit of 64,000 tokens, which no answer reached' in said
     assert f'except 122,880 tokens for GLM-5.4, which reached it on {s["counts"].get("M", 0)} of its 52 answers' in said and "1,048,576 tokens, or 131,072 for GLM-5.4" in said and "no limit on output length." not in said
 
 
@@ -519,6 +520,12 @@ def test_page_wording_follows_the_statistics_rules(client):
     assert "Exact p 0.039, adjusted for all 6 pairs 0.077" in re.sub(r"\s+", " ", sec) and "This test cannot separate them." in sec
     assert "100.0% to 100.0%" not in t
     assert "Provisional difficulty bands" in t and "Provisional difficulty bands" in s and "Provisional difficulty levels" not in t + s
+
+
+def test_a_range_with_one_value_is_shown_once():
+    groups = [(f"G{i}", 2) for i in range(5)]
+    top, middle, low = evals.level_view(groups, [[2, 2, 1, 1, 0], [2, 2, 2, 0, 0], [2, 2, 1, 0, 1]])
+    assert top["omit_text"] == "100.0%" and " to " in middle["omit_text"] and low["omit_text"] == "12.5% to 25.0%"
 
 
 def test_evals_assets_exist_and_have_no_inline_script():

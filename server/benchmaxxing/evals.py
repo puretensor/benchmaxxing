@@ -219,7 +219,8 @@ def paired(a, b):
 def level_view(groups, vectors):
     out = S.levels(groups, vectors)
     for lv in out:
-        lv.update(rate_text=pct(lv["rate"]), omit_text=f'{pct(lv["omit_low"])} to {pct(lv["omit_high"])}',
+        lo, hi = pct(lv["omit_low"]), pct(lv["omit_high"])
+        lv.update(rate_text=pct(lv["rate"]), omit_text=lo if lo == hi else f"{lo} to {hi}",      # every system solved the group: one share, no range
                   attempts_text=f'{lv["passes"]} of {lv["attempts"]} attempts solved')
     return out
 

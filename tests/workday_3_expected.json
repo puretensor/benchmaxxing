@@ -97,11 +97,23 @@
    "outcomes": "1111111110111011101110111111111111100111111111111111"
   },
   {
+   "id": "muse-glimmer-1-5-30b-bf16",
+   "name": "Muse Glimmer 1.5 30B BF16",
+   "level": "Max (xhigh)",
+   "k": 41,
+   "rank": 9,
+   "ci": [
+    66.0,
+    87.8
+   ],
+   "outcomes": "1111110100001111111111011111111111001110111111001111"
+  },
+  {
    "id": "mistral-5-flash-preview",
    "name": "Mistral 5 Flash Preview",
    "level": "High",
    "k": 39,
-   "rank": 9,
+   "rank": 10,
    "ci": [
     61.8,
     84.8
@@ -109,23 +121,23 @@
    "outcomes": "110011000X01XX11110111111111101111001111111111111111"
   },
   {
-   "id": "muse-glimmer-1-5-30b-bf16",
-   "name": "Muse Glimmer 1.5 30B BF16",
-   "level": "High",
+   "id": "deepseek-v4-1-flash-1017",
+   "name": "DeepSeek V4.1 Flash 1017",
+   "level": "Max",
    "k": 39,
-   "rank": 9,
+   "rank": 10,
    "ci": [
     61.8,
     84.8
    ],
-   "outcomes": "1111111000000011111111011011111111000011111111111111"
+   "outcomes": "0010011100000011111111111011111111001111111111111111"
   },
   {
    "id": "glm-5-4-3bit",
    "name": "GLM-5.4 (our 3-bit build)",
    "level": "Max",
    "k": 38,
-   "rank": 11,
+   "rank": 12,
    "ci": [
     59.7,
     83.2
@@ -133,28 +145,16 @@
    "outcomes": "1110011010001X1101001111111111111110110M111111X11111"
   },
   {
-   "id": "deepseek-v4-1-flash-1017",
-   "name": "DeepSeek V4.1 Flash 1017",
-   "level": "High",
-   "k": 36,
-   "rank": 12,
-   "ci": [
-    55.7,
-    80.1
-   ],
-   "outcomes": "0010010000100011111001011111111111010111111111111111"
-  },
-  {
    "id": "qwen4-35b-a3b-mxfp8",
    "name": "Qwen4-35B-A3B MXFP8",
-   "level": "High",
-   "k": 20,
+   "level": "Max (xhigh)",
+   "k": 26,
    "rank": 13,
    "ci": [
-    26.5,
-    52.0
+    36.9,
+    63.1
    ],
-   "outcomes": "L000000000000011100100001L100X0111011001111011110100"
+   "outcomes": "L0000X00000L00111111111000110011110001L1011101110111"
   },
   {
    "id": "hydra-1-flash",
@@ -170,16 +170,16 @@
   }
  ],
  "pairs": 91,
- "differ": 40,
- "top": 8,
- "top_missed": 15,
+ "differ": 33,
+ "top": 9,
+ "top_missed": 21,
  "informative": 46,
  "solved_by_all": 6,
  "solved_by_none": 0,
  "client_missed": 12,
  "perfect": 4,
  "unusable": 9,
- "out_of_context": 2,
+ "out_of_context": 3,
  "at_output_limit": 1,
  "default_pair": [
   "claude-sonnet-5-5",
@@ -195,21 +195,21 @@
    45
   ],
   [
-   54,
+   56,
    84,
-   48,
-   54
+   50,
+   56
   ],
   [
-   29,
+   30,
    56,
-   25,
-   29
+   26,
+   30
   ]
  ],
  "planners": [
-  10,
-  3,
+  9,
+  4,
   14
  ],
  "widest": "engineering"
