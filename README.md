@@ -44,6 +44,8 @@ the study's `facts`, so a result cannot appear on a page unless the data gives i
 1. In `site/evaluations/<study>.json` add an entry to `systems` with `id`, `name`, `run` (`"local"` for our own GPUs, `"client"` for a vendor's client, `"api"` for a vendor's API) and `added` (a date),
    and its outcomes: a string with one letter per task, in the order of `tasks` (`outcomes`), or for scheduling the number of checks passed and
    how each program ended (`checks`, `ends`). Keep the list in score order.
+   Workday 3 also needs `thinking_level`, the level of the run by the name the system gives it (`"high"`, `"max"`). When that is the highest level the system offers, add
+   `highest_level`: that `level` and the `source` where it was checked. The page shows such a row as Max and any other as High, and picks the sentence on our policy from the data. A run at a higher level replaces the row.
 2. In `evals_content.py` add the system's run conditions to the study's `*_RUNS` table (where it ran, software, weights, notes). Settings shared by all systems are stated once in the study's `conditions`.
 3. Read the study's findings, limits and `conditions` again. Counts follow the data, but a sentence that names systems or run dates may no longer be true. Add a line to `versions`.
 4. Run `python -m pytest tests/test_evals.py`. Ranks, intervals, paired tests, difficulty and the contents of every figure follow from the data.

@@ -28,7 +28,7 @@ def test_suite_corpus_is_frozen():
 
 
 def test_version_file_matches_the_package():
-    assert (REPO / "VERSION").read_text().strip() == __version__ == "2.2.2"
+    assert (REPO / "VERSION").read_text().strip() == __version__ == "2.2.3"
 
 
 def test_requirements_are_pinned():

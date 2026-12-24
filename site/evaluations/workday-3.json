@@ -275,6 +275,7 @@
    "name": "GPT-6.3 Astra",
    "run": "client",
    "added": "2026-12-18",
+   "thinking_level": "high",
    "outcomes": "1111111111111111111111111111111111111111111111111111"
   },
   {
@@ -282,6 +283,7 @@
    "name": "Gemini 4 Neon High",
    "run": "client",
    "added": "2026-12-18",
+   "thinking_level": "high",
    "outcomes": "1111111111111111111111111111111111111111111111111111"
   },
   {
@@ -289,6 +291,7 @@
    "name": "Claude Fable 5.2",
    "run": "client",
    "added": "2026-12-18",
+   "thinking_level": "high",
    "outcomes": "1111111111111111111111111111111111111111111111111111"
   },
   {
@@ -296,6 +299,7 @@
    "name": "Gemini Helium High",
    "run": "client",
    "added": "2026-12-19",
+   "thinking_level": "high",
    "outcomes": "1111111111111111111111111111111111111111111111111111"
   },
   {
@@ -303,6 +307,7 @@
    "name": "Claude Opus 5.5",
    "run": "client",
    "added": "2026-12-18",
+   "thinking_level": "high",
    "outcomes": "1111111111111111111110111111101111011111111111111111"
   },
   {
@@ -310,6 +315,7 @@
    "name": "Claude Sonnet 5.5",
    "run": "client",
    "added": "2026-12-18",
+   "thinking_level": "high",
    "outcomes": "11111111011101111111111011110111111X1111111111111111"
   },
   {
@@ -317,6 +323,7 @@
    "name": "Gemini 4 Hydrogen High",
    "run": "client",
    "added": "2026-12-18",
+   "thinking_level": "high",
    "outcomes": "1111111010101111111111111111111111011111111111111110"
   },
   {
@@ -324,6 +331,7 @@
    "name": "DeepSeek V4.1 Flash 1214",
    "run": "local",
    "added": "2026-12-18",
+   "thinking_level": "high",
    "outcomes": "1111111110111011101110111111111111100111111111111111"
   },
   {
@@ -331,6 +339,7 @@
    "name": "Mistral 5 Flash Preview",
    "run": "local",
    "added": "2026-12-18",
+   "thinking_level": "high",
    "outcomes": "110011000X01XX11110111111111101111001111111111111111"
   },
   {
@@ -338,6 +347,7 @@
    "name": "Muse Glimmer 1.5 30B BF16",
    "run": "local",
    "added": "2026-12-19",
+   "thinking_level": "high",
    "outcomes": "1111111000000011111111011011111111000011111111111111"
   },
   {
@@ -345,6 +355,7 @@
    "name": "DeepSeek V4.1 Flash 1017",
    "run": "local",
    "added": "2026-12-18",
+   "thinking_level": "high",
    "outcomes": "0010010000100011111001011111111111010111111111111111"
   },
   {
@@ -352,6 +363,7 @@
    "name": "Qwen4-35B-A3B MXFP8",
    "run": "local",
    "added": "2026-12-18",
+   "thinking_level": "high",
    "outcomes": "L000000000000011100100001L100X0111011001111011110100"
   },
   {
@@ -359,6 +371,7 @@
    "name": "Hydra 1 Flash",
    "run": "local",
    "added": "2026-12-19",
+   "thinking_level": "high",
    "outcomes": "000001X00000001011010000X000001111111000100010000010"
   }
  ]

@@ -34,6 +34,9 @@ INDEX = {
     ],
 }
 
+# Shown with the scores, and only when it is true: every run on our own GPUs is at its system's highest level.
+MAX_LINE = "Our local models are always tested at their maximum thinking level."
+
 STATISTICS = {
     "wilson": {"id": "wilson", "title": "Scores and 95% intervals", "text": "A score is solved tasks over tasks. Its 95% interval is the Wilson score interval, "
                "which stays inside 0 to 100% and still works for scores near either end."},
@@ -120,10 +123,10 @@ STUDIES = {
         "findings": [
             {"text": "{leaders} solved all {n_tasks} tasks, so this test cannot rank them. The other {n_rest_w} systems solved between {worst_k} and {next_k}.", "figure": "fig-1"},
             {"text": "Of the {pairs_total} pairs of systems, {pairs_differ} still differ after adjusting for the number of comparisons. Every one of them involves a system outside the top {top_indistinct_w}.", "figure": "fig-3"},
-            {"text": "Equal totals can hide different work. {pair_a} and {pair_b} both solved {pair_a_k}, but not the same {pair_a_k}: each solved {pair_only_a} tasks the other missed.", "figure": "fig-2"},
+            {"text": "Equal totals can hide different work. {pair_a} and {pair_b} both solved {pair_a_k}, but not the same {pair_a_k}: each solved {pair_only} the other missed.", "figure": "fig-2"},
             {"text": "Most tasks were too easy to tell the strongest systems apart. Only {top_missed} of the {n_tasks} were missed by any of the top {top_indistinct_w}.", "figure": "fig-4"},
-            {"text": "Engineering separates the systems most, with scores from {cat_lo[engineering]} to {cat_hi[engineering]} of {cat_n[engineering]}. DeepSeek V4.1 Flash 1214, Mistral 5 Flash Preview and DeepSeek V4.1 Flash 1017 solved {cat_k[engineering][deepseek-v4-1-flash-1214]}, "
-                     "{cat_k[engineering][mistral-5-flash-preview]} and {cat_k[engineering][deepseek-v4-1-flash-1017]}, but all three solved every planning task.", "figure": "tab-1"}],
+            {"text": "{widest} separates the systems most, with scores from {widest_lo} to {widest_hi} of {widest_n}. "
+                     "The {n_planners_w} systems that solved every planning task solved between {planners_lo} and {planners_hi} of the engineering tasks.", "figure": "tab-1"}],
         "figures": [
             {"id": "fig-1", "kind": "figure", "number": 1, "title": "Score of each system",
              "caption": "Tasks solved out of {n_tasks}. The thick line is the 95% interval of the score. The thin line below it is the group resampling: how far the score would move with another draw of the "
@@ -145,22 +148,22 @@ STUDIES = {
                             {"name": "Evidence (16 tasks, 8 levels)", "text": "Apply written rules to a stream of records. Give each decision with the exact set of records that supports it, before and after some records are withdrawn."},
                             {"name": "Mail (10 tasks, 5 levels)", "text": "Read a mailbox and say who owes what, by which date, and which message settled it."},
                             {"name": "Planning (12 tasks, 6 levels)", "text": "Place jobs on machines within capacity, then re-plan after each loss of capacity. Answers are compared with the exact optimum."}]},
-        "conditions": ["Each system made one submission per task at its high reasoning setting, with no tools and no limit on output length. We did not retry finished answers. "
+        "conditions": ["Each run is one submission per task, with no tools and no limit on output length. We did not retry finished answers. "
                        "Every system received the same system message and task text. Vendor clients add instructions of their own, and Antigravity joins the system message and the task into one message. "
                        "The systems on our own GPUs used temperature 0.7, seed 2718 and a context of 1,048,576 tokens. Top-p was 0.95, except for the two DeepSeek checkpoints: we sent 0.95 to them too, but their server fixes it at 1.0. "
-                       "Ten systems ran on 18 December 2026. Gemini Helium High, Hydra 1 Flash and Muse Glimmer 1.5 30B BF16 followed on 19 December with the same tasks."],
+                       "The runs shown were added on {added}, all with the same tasks."],
         "grading": ["A task counts only if everything in it is right. One wrong check fails the whole task. Programs ran in an isolated Python 3.12 sandbox, and all other answers were compared with a computed key. "
                     "No model judged any answer. We gave no credit for speed, length or partly correct work. An answer that ran out of context or could not be read counts as a failure."],
-        "methods": [{"id": "exclusions", "title": "Exclusions", "text": "None. Every answer from every system is in the results."}],
+        "methods": [{"id": "exclusions", "title": "Exclusions", "text": "None. Every answer of every run shown is in the results."}],
         "statistics": ["wilson", "bootstrap", "mcnemar", "holm", "difficulty"],
         "limits": ["The test is too easy for the best systems. {n_perfect_W} reached the maximum. We wrote a harder set to tell them apart: [[workday-100|Workday 100]].",
-                   "Each system tried each task once, and a second try can go differently. When we repeated the 14 engineering tasks with the same wording, the outcome changed on 3 for DeepSeek V4.1 Flash 1214 and on 6 for Mistral 5 Flash Preview. See [[wording|Wording and second tries]].",
+                   "Each score comes from one try per task, and a second try can go differently. When we repeated the 14 engineering tasks at High with the same wording, the outcome changed on 3 for DeepSeek V4.1 Flash 1214 and on 6 for Mistral 5 Flash Preview. See [[wording|Wording and second tries]].",
                    "The tasks come in {n_groups} related pairs, so they are not {n_tasks} independent samples. The second interval in [[#fig-1|Figure 1]] allows for this, and the p values in [[#fig-3|Figure 3]] do not, so borderline ones are somewhat too small.",
-                   "We tested the systems as people use them. A score for a system in a vendor's client describes the model and the client together, and \"high\" reasoning does not mean the same thing in every product.",
+                   "We tested the systems as people use them. A score for a system in a vendor's client describes the model and the client together, and a thinking level of the same name does not mean the same thing in every product.",
                    "The systems we ran ourselves used different engines and number formats, and the two DeepSeek checkpoints ran at another top-p. Hydra 1 Flash changed from plain to speculative decoding after its first 36 answers, which can change what a model writes.",
                    "We wrote the tasks and the grader, and we keep the tasks private so they stay useful. Readers can check our arithmetic from the data below but cannot rerun the test."],
         "toc": STANDARD_TOC, "run_rows": WORKDAY_RUNS,
-        "versions": [{"version": "1.2", "date": "2026-12-24", "text": "Corrected the settings: the two DeepSeek checkpoints ran at top-p 1.0, not 0.95 as this page said. No answer or score changed."},
+        "versions": [{"version": "1.2", "date": "2026-12-24", "text": "Corrected the settings: the two DeepSeek checkpoints ran at top-p 1.0, not 0.95 as this page said. Every row now states its thinking level. No answer or score changed."},
                      {"version": "1.1", "date": "2026-12-19", "text": "Added Gemini Helium High, Hydra 1 Flash and Muse Glimmer 1.5 30B BF16 on the same frozen tasks."},
                      {"version": "1.0", "date": "2026-12-18", "text": "Ten systems."}]},
     "workday-100": {
@@ -399,7 +402,7 @@ STUDIES = {
             {"id": "tab-2", "kind": "table", "number": 2, "title": "Follow-up on seven tasks",
              "caption": "{follow_name} run again on the {follow_n_w} engineering tasks it had failed. Stronger shading means more tasks solved."}],
         "tasks": {"intro": "We reran the {n_tasks} engineering tasks from Workday 3 under changed conditions and graded them with the same hidden checks.", "items": []},
-        "conditions": ["Unless a condition says otherwise, the settings are those of Workday 3: high reasoning, temperature 0.7, seed 2718 and a context of 1,048,576 tokens, with top-p 1.0 for {a} and 0.95 for the others. The clearer wording separated things models had confused, such as when a decision becomes possible and when capacity changes. "
+        "conditions": ["The original submissions are the engineering answers of the Workday 3 runs at High. Unless a condition says otherwise, the settings are the same: high reasoning, temperature 0.7, seed 2718 and a context of 1,048,576 tokens, with top-p 1.0 for {a} and 0.95 for the others. The clearer wording separated things models had confused, such as when a decision becomes possible and when capacity changes. "
                        "The different endpoint received exactly the same prompt tokens through another interface to the same engine. In the revision condition the model saw its own program, the Python result and one public example, and never the hidden checks. "
                        "The {follow_name} follow-up covers only the {follow_n_w} engineering tasks that system had failed."],
         "grading": ["A task is solved when the program ran and passed all {inputs} inputs and {replays} replay batches."],
@@ -417,7 +420,7 @@ CSV_COLUMNS = {
     "workday-100": {"system": "System name", "run": "local, client or api", "task": "Task id", "category": "Kind of task", "level": "Level within the kind",
                     "outcome": "Outcome letter", "outcome_text": "What the letter means", "solved": "1 when every part was right, else 0"},
     "workday-3": {"system": "System name", "run": "local or client", "task": "Task id", "category": "Task category", "level": "Level within the category",
-                  "outcome": "Outcome letter", "outcome_text": "What the letter means", "solved": "1 when every check passed, else 0"},
+                  "outcome": "Outcome letter", "outcome_text": "What the letter means", "solved": "1 when every check passed, else 0", "thinking_level": "Thinking level of the run, by the name the system gives it"},
     "scheduling": {"system": "System name", "run": "local or client", "task": "Program id", "group": "Group of related variants", "kind": "build or restore",
                    "level": "Level", "stage": "confirm (the planned set) or escalation (the harder set added later)", "checks_passed": "Checks passed", "checks_total": "Checks run",
                    "end": "How the program ended", "solved": "1 when it ran and every check passed, else 0"},

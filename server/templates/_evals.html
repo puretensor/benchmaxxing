@@ -62,12 +62,14 @@
 {# Interval plot of the scores of every system. compact: no second interval and no numbers beyond the score (the index). #}
 {% macro forest(study, chosen=[], compact=false, id='forest') %}
 {% set boot = not compact %}
+{% set levels = study.systems|selectattr('level', 'defined')|selectattr('level')|list|length > 0 %}
 <div class="fx{{ ' fx-compact' if compact }}">
 <table class="forest" id="{{ id }}-t">
   <caption class="sr">{{ study.name }}: tasks solved by each system with the 95% interval of the score{% if boot %} and the group-resampling interval{% endif %}</caption>
   <thead><tr>
     <th scope="col" class="c-rank"><span class="sr">Rank</span></th>
     <th scope="col" class="c-sys">System</th>
+    {% if levels %}<th scope="col" class="c-lvl">Thinking level</th>{% endif %}
     <th scope="col" class="c-plot"><span class="sr">Score as a share of the {{ study.ceiling.tasks }} tasks</span>{{ ev.axis_svg() }}</th>
     <th scope="col" class="c-num">Solved</th>
     {% if boot %}<th scope="col" class="c-ci">95% interval</th><th scope="col" class="c-ci">Group resampling</th>{% endif %}
@@ -77,6 +79,7 @@
   <tr data-sys="{{ s.id }}"{% if s.id in chosen %} class="is-chosen"{% endif %}>
     <td class="c-rank">{{ s.rank }}{% if s.tied %}=<span class="sr"> (tied)</span>{% endif %}</td>
     <th scope="row" class="c-sys" data-pin>{{ runmark(s.run) }}<span class="nm">{{ s.name }}</span></th>
+    {% if levels %}<td class="c-lvl">{{ s.level }}</td>{% endif %}
     <td class="c-plot">{{ ev.forest_svg(s, boot) }}</td>
     <td class="c-num"><b>{{ s.k }}</b><span class="of"> of {{ s.n }}</span></td>
     {% if boot %}<td class="c-ci" data-l="95%">{{ s.ci_text }}</td><td class="c-ci" data-l="Resampled">{{ s.bootstrap_text }}</td>{% endif %}
@@ -106,11 +109,12 @@
 
 {# Tasks solved by group, or by category: columns are `cols` [{label, sub}], rows are systems with `cells` [{text, share}]. #}
 {% macro shaded_table(rows, cols, first='System', total=none, tid='') %}
+{% set levels = rows|selectattr('level', 'defined')|selectattr('level')|list|length > 0 %}
 <div class="table-wrap">
 <table class="ev-tbl shade"{% if tid %} aria-labelledby="{{ tid }}"{% endif %}>
-  <thead><tr><th scope="col" class="c-sys">{{ first }}</th>{% for c in cols %}<th scope="col" class="num"><span class="hl">{{ c.label }}{% if c.sub %}<span class="sub"> {{ c.sub }}</span>{% endif %}</span></th>{% endfor %}{% if total %}<th scope="col" class="num"><span class="hl">{{ total }}</span></th>{% endif %}</tr></thead>
+  <thead><tr><th scope="col" class="c-sys">{{ first }}</th>{% if levels %}<th scope="col" class="lvl"><span class="hl">Thinking level</span></th>{% endif %}{% for c in cols %}<th scope="col" class="num"><span class="hl">{{ c.label }}{% if c.sub %}<span class="sub"> {{ c.sub }}</span>{% endif %}</span></th>{% endfor %}{% if total %}<th scope="col" class="num"><span class="hl">{{ total }}</span></th>{% endif %}</tr></thead>
   <tbody>{% for r in rows %}
-    <tr data-sys="{{ r.id }}"><th scope="row" class="c-sys" data-pin>{{ r.name }}</th>
+    <tr data-sys="{{ r.id }}"><th scope="row" class="c-sys" data-pin>{{ r.name }}</th>{% if levels %}<td class="lvl" data-l="Thinking level">{{ r.level }}</td>{% endif %}
       {% for c in r.cells %}<td class="num s{{ c.step }}" data-l="{{ cols[loop.index0].label }}">{{ c.text }}</td>{% endfor %}
       {% if total %}<td class="num tot" data-l="{{ total }}"><b>{{ r.total }}</b></td>{% endif %}</tr>{% endfor %}
   </tbody>
@@ -254,11 +258,11 @@
 {# consecutive systems run the same way share one row; a column nobody filled in is left out #}
 {% set ns = namespace(groups=[]) %}
 {% for r in study.run_rows %}
-  {% set key = [r.where, r.software, r.weights, r.decoding, r.note] %}
+  {% set key = [r.where, r.level, r.software, r.weights, r.decoding, r.note] %}
   {% if ns.groups and ns.groups[-1].key == key %}{% set _ = ns.groups[-1].rows.append(r) %}{% else %}{% set _ = ns.groups.append({'key': key, 'rows': [r]}) %}{% endif %}
 {% endfor %}
 {% set cols = [] %}
-{% for label, attr in (('Ran on', 'where'), ('Software', 'software'), ('Weights', 'weights'), ('Decoding', 'decoding'), ('Notes', 'note')) if study.run_rows|selectattr(attr)|list %}{% set _ = cols.append((label, attr)) %}{% endfor %}
+{% for label, attr in (('Ran on', 'where'), ('Thinking level', 'level'), ('Software', 'software'), ('Weights', 'weights'), ('Decoding', 'decoding'), ('Notes', 'note')) if study.run_rows|selectattr(attr)|list %}{% set _ = cols.append((label, attr)) %}{% endfor %}
 <div class="fig tabfig" id="tab-run" role="group" aria-labelledby="tab-run-t">
   <p class="fig-title" id="tab-run-t"><span class="fl">Table {{ nt }}.</span> Run conditions.</p>
   <p class="cap" id="tab-run-c">Where and how each system ran. Systems that ran the same way share a row.</p>
