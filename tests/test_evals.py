@@ -242,7 +242,7 @@ def test_workday_100_claims_hold_in_the_data(built):
     assert all(set(w) == {"id", "outcomes", "median_output_tokens"} for w in d["with_code"])
     assert all(f["code_k"][i] > 40 and f["k"][i] == 0 for i in ("deepseek-v4-1-flash-1214", "grok-4-7"))            # "solved none on their own", "most of the failures go away"
     assert all("1" in {w["outcomes"][t] for w in d["with_code"]} for t in range(48))                             # "every task was solved by at least one of the two"
-    assert set(d) == {"study", "unit", "codes", "tasks", "systems", "with_code", "with_code_codes"} and all(set(t) == {"id", "category", "level"} for t in d["tasks"])   # nothing of the private tasks
+    assert set(d) == {"study", "unit", "codes", "tasks", "systems", "with_code", "with_code_codes", "claude_max"} and all(set(t) == {"id", "category", "level"} for t in d["tasks"])   # nothing of the private tasks
 
 
 def test_the_top_p_of_the_deepseek_checkpoints_is_stated_as_it_ran(built):
@@ -643,7 +643,10 @@ CLAUDE = {"claude-sonnet-5-6": (52, 52, 0, 0), "claude-opus-5-6": (51, 52, 0, 0)
 def test_the_claude_runs_are_shown_and_enter_no_score(client, built):
     v, d = built["studies"]["workday-3"], raw("workday-3")
     assert {r["id"]: (r["plain_k"], r["python_k"], r["plain_cut"], r["python_cut"]) for r in v["claude"]["rows"]} == CLAUDE
+    assert {r["id"]: (r["plain_inside"], r["python_inside"]) for r in v["claude"]["rows"] if (r["plain_inside"], r["python_inside"]) != (r["plain_k"], r["python_k"])} == \
+           {"claude-sonnet-5-5": (41, 50), "claude-opus-4-5": (24, 33), "claude-haiku-4-5": (8, 16)}                # graded again from the answer inside the reply
     page = client.get("/evaluations/workday-3").text
+    assert "Opus 4.5 would have solved 24 without tools and 33 with Python, Haiku 4.5 8 and 16, and Sonnet 5.5 50 with Python" in page
     table = page[page.index('aria-labelledby="tab-3-t"'):]
     table = table[:table.index("</table>")]
     assert [(m, int(a), int(b)) for m, a, b in re.findall(r'data-l="Model">([^<]+)</th>.*?without tools"><b>(\d+)</b>.*?with Python"><b>(\d+)</b>', table, re.S)] == \
@@ -657,6 +660,7 @@ def test_the_claude_runs_are_shown_and_enter_no_score(client, built):
     (lambda x: x["systems"][0].update(python="1" * 51), "expected 52 outcomes"),
     (lambda x: x["systems"][0].update(no_tools="1" * 51 + "Q"), "unknown outcome 'Q'"),
     (lambda x: x["systems"][0].update(thinking_level="huge"), "unknown thinking level"),
+    (lambda x: x["systems"][5]["answer_inside"].update(python=3), "answer_inside does not fit"),
     (lambda x: x["systems"].reverse(), "above"),
 ])
 def test_bad_claude_runs_are_refused(change, says):
@@ -664,3 +668,38 @@ def test_bad_claude_runs_are_refused(change, says):
     change(d["claude_at_highest_level"])
     with pytest.raises(ValueError, match=says):
         evals.workday(d, evals_content.STUDIES["workday-3"])
+
+
+# ---------------------------------------------------------------- the Claude side run of Workday 100
+CLAUDE_MAX = {"claude-sonnet-5-6": (48, 0, 6, 0, 6), "claude-opus-5-6": (48, 0, 15, 3, 12), "claude-haiku-5-5": (48, 0, 48, 0, 24), "claude-opus-5-5": (46, 2, 6, 0, 6)}      # counted apart, from the raw answers
+
+
+def test_the_claude_runs_of_workday_100_are_shown_and_enter_no_score(client, built):
+    v, d = built["studies"]["workday-100"], raw("workday-100")
+    assert {r["id"]: (r["python_k"], r["python_wrong"], r["plain_tried"], r["plain_k"], r["plain_cut"]) for r in v["claude_max"]["rows"]} == CLAUDE_MAX
+    runs = {s["id"]: s for s in d["claude_max"]["systems"]}
+    high = next(s for s in d["systems"] if s["id"] == "claude-opus-5-6")["outcomes"]
+    assert [a != "1" for a in high] == [b != "-" for b in runs["claude-opus-5-6"]["no_tools"]]                       # it tried exactly the tasks it had missed at High
+    assert runs["claude-sonnet-5-6"]["no_tools"] == runs["claude-opus-5-5"]["no_tools"]                             # "the same six tasks"
+    page = client.get("/evaluations/workday-100").text
+    table = page[page.index('aria-labelledby="tab-4-t"'):]
+    table = table[:table.index("</table>")]
+    assert [(m, int(a), int(b)) for m, a, b in re.findall(r'data-l="Model">([^<]+)</th>.*?with Python"><b>(\d+)</b>.*?data-l="Tried without tools">(\d+)<', table, re.S)] == \
+           [(r["name"], CLAUDE_MAX[r["id"]][0], CLAUDE_MAX[r["id"]][2]) for r in v["claude_max"]["rows"]]
+    d["claude_max"]["systems"] = [{**s, "python": "0" * 48, "no_tools": "0" * 48} for s in d["claude_max"]["systems"]]
+    other = evals.workday_100(d, evals_content.STUDIES["workday-100"])
+    assert all(other[k] == v[k] for k in ("systems", "pairwise", "difficulty", "matrix", "endings", "with_code"))
+
+
+@pytest.mark.parametrize("change, says", [
+    (lambda x: x["systems"][0].update(python="1" * 47), "expected 48 outcomes"),
+    (lambda x: x["systems"][0].update(python="1" * 47 + "-"), "unknown outcome '-'"),
+    (lambda x: x["systems"][0].update(no_tools="-" * 48), "no task tried"),
+    (lambda x: x["systems"][0].update(thinking_level="high"), "at max only"),
+    (lambda x: x["systems"].reverse(), "above"),
+])
+def test_bad_claude_runs_of_workday_100_are_refused(change, says):
+    d = raw("workday-100")
+    change(d["claude_max"])
+    with pytest.raises(ValueError, match=says):
+        evals.workday_100(d, evals_content.STUDIES["workday-100"])

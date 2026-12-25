@@ -51,3 +51,15 @@
 </table>
 </div>
 {% endcall %}
+
+{% if study.claude_max %}{% call tablefig(study, 'tab-4') %}
+<div class="table-wrap">
+<table class="ev-tbl stackable" aria-labelledby="tab-4-t">
+  <thead><tr><th scope="col">Model</th><th scope="col" class="num">Solved with Python</th><th scope="col" class="num">Wrong with Python</th><th scope="col" class="num">Median output with Python</th><th scope="col" class="num">Tried without tools</th><th scope="col" class="num">Solved without tools</th><th scope="col" class="num">Cut off without tools</th></tr></thead>
+  <tbody>{% for r in study.claude_max.rows %}
+    <tr><th scope="row" data-l="Model">{{ r.name }}</th><td class="num" data-l="Solved with Python"><b>{{ r.python_k }}</b></td><td class="num" data-l="Wrong with Python">{{ r.python_wrong }}</td><td class="num" data-l="Median output with Python">{{ r.median_text }}</td>
+      <td class="num" data-l="Tried without tools">{{ r.plain_tried }}</td><td class="num" data-l="Solved without tools">{{ r.plain_k }}</td><td class="num" data-l="Cut off without tools">{{ r.plain_cut }}</td></tr>{% endfor %}
+  </tbody>
+</table>
+</div>
+{% endcall %}{% endif %}

@@ -319,7 +319,7 @@ def workday(d, c):
     facts.update(widest=w["name"], widest_lo=facts["cat_lo"][w["id"]], widest_hi=facts["cat_hi"][w["id"]], widest_n=w["tasks"])
     side = claude_runs(st, d, T)
     if side:
-        facts.update(claude={r["id"]: {"plain": r["plain_k"], "python": r["python_k"]} for r in side["rows"]}, n_claude=len(side["rows"]))
+        facts.update(claude={r["id"]: {"plain": r["plain_k"], "python": r["python_k"], "plain_inside": r["plain_inside"], "python_inside": r["python_inside"]} for r in side["rows"]}, n_claude=len(side["rows"]))
     return {"claude": side, "systems": sysv, "categories": categories, "ceiling": {"tasks": T, "systems": perfect}, "matrix": matrix, "pairwise": pw,
             "difficulty": dif, "levels": lv, "codes": [{"code": k, "state": STATES[k], "text": v} for k, v in codes.items()],
             "groups": {"count": len(gkeys), "size": gsize[0] if len(set(gsize)) == 1 else None},
@@ -342,10 +342,35 @@ def claude_runs(st, d, n):
         need(st, type(s["token_limit"]) is int and s["token_limit"] > 0, f'{s["name"]}: token_limit must be a number of tokens')
         for k in ("no_tools", "python"):
             check_string(st, f'{s["name"]}, {k}', s[k], n, "".join(x["codes"]))
-        rows.append({"id": s["id"], "name": s["name"], "level": C.CLAUDE_LEVELS[s["thinking_level"]], "n": n, "limit_text": f'{s["token_limit"]:,}',
+            need(st, type(s["answer_inside"][k]) is int and s[k].count("1") <= s["answer_inside"][k] <= s[k].count("1") + s[k].count("0"), f'{s["name"]}: answer_inside does not fit {k}')
+        rows.append({"plain_inside": s["answer_inside"]["no_tools"], "python_inside": s["answer_inside"]["python"], "id": s["id"], "name": s["name"], "level": C.CLAUDE_LEVELS[s["thinking_level"]], "n": n, "limit_text": f'{s["token_limit"]:,}',
                      "plain_k": s["no_tools"].count("1"), "plain_cut": s["no_tools"].count("M"), "python_k": s["python"].count("1"), "python_cut": s["python"].count("M")})
     for a, b in zip(rows, rows[1:]):
         need(st, a["plain_k"] >= b["plain_k"], f'claude_at_highest_level: list {b["name"]} above {a["name"]}')
+    return {"added": x["added"], "rows": rows}
+
+
+def claude_max(st, d, n):
+    """A side run of Workday 100: Claude models at Max, told their limits. All tasks with Python. Without tools some models tried only a part,
+    so those counts are no scores. None of this enters a score, a rank, an interval or a test."""
+    x = d.get("claude_max")
+    if not x:
+        return None
+    need(st, is_date(x["added"]) and is_date(x["run"]), "claude_max: added and run must be dates")
+    unique(st, "claude_max", x["systems"])
+    rows = []
+    for s in x["systems"]:
+        need(st, s["thinking_level"] == "max", f'{s["name"]}: claude_max holds runs at max only')
+        need(st, type(s["token_limit"]) is int and s["token_limit"] > 0, f'{s["name"]}: token_limit must be a number of tokens')
+        need(st, type(s["python_median_output_tokens"]) is int and s["python_median_output_tokens"] > 0, f'{s["name"]}: python_median_output_tokens must be a number of tokens')
+        check_string(st, s["name"] + ", python", s["python"], n, "10M")
+        check_string(st, s["name"] + ", no_tools", s["no_tools"], n, "".join(x["codes"]))
+        p, o = s["python"], s["no_tools"]
+        need(st, len(o.replace("-", "")) > 0, f'{s["name"]}: no task tried without tools')
+        rows.append({"id": s["id"], "name": s["name"], "n": n, "limit_text": f'{s["token_limit"]:,}', "python_k": p.count("1"), "python_wrong": p.count("0"), "python_cut": p.count("M"),
+                     "median_text": f'{s["python_median_output_tokens"]:,}', "plain_tried": n - o.count("-"), "plain_k": o.count("1"), "plain_wrong": o.count("0"), "plain_cut": o.count("M")})
+    for a, b in zip(rows, rows[1:]):
+        need(st, a["python_k"] >= b["python_k"], f'claude_max: list {b["name"]} above {a["name"]}')
     return {"added": x["added"], "rows": rows}
 
 
@@ -377,7 +402,11 @@ def workday_100(d, c):
                      "n": n, "median_text": f'{w["median_output_tokens"]:,}', "plain_median_text": f["median"][w["id"]]})
     unique(st, "with_code", side)
     f.update(code_k={r["id"]: r["k"] for r in side}, code_plain={r["id"]: r["plain"] for r in side}, code_limit={r["id"]: r["limit"] for r in side}, n_code=len(side), n_not_code=len(rows) - len(side))
-    return {**out, "endings": rows, "with_code": side}
+    cl = claude_max(st, d, n)
+    if cl:
+        f.update(cmax={r["id"]: r for r in cl["rows"]}, cmax_lo=min(r["python_k"] for r in cl["rows"]), cmax_hi=max(r["python_k"] for r in cl["rows"]), n_cmax=len(cl["rows"]))
+        out["updated"] = max(out["updated"], cl["added"])
+    return {**out, "endings": rows, "with_code": side, "claude_max": cl}
 
 
 # ---------------------------------------------------------------- Scheduling
