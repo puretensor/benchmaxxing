@@ -326,5 +326,57 @@
   "1": "every part right",
   "0": "answered, but at least one part was wrong",
   "L": "ran out of time, calls or room before answering"
+ },
+ "claude_max": {
+  "added": "2026-12-25",
+  "run": "2026-12-24",
+  "codes": {
+   "1": "every part right",
+   "0": "answered, but at least one part was wrong or the reply was more than the answer",
+   "M": "stopped at the token limit before answering",
+   "-": "not tried"
+  },
+  "systems": [
+   {
+    "id": "claude-sonnet-5-6",
+    "name": "Claude Sonnet 5.6",
+    "thinking_level": "max",
+    "token_limit": 128000,
+    "python": "111111111111111111111111111111111111111111111111",
+    "python_median_output_tokens": 39015,
+    "no_tools": "----------M---MM-----------------M-----M------M-",
+    "no_tools_tried": "six tasks drawn at random, then stopped because every reply was cut off"
+   },
+   {
+    "id": "claude-opus-5-6",
+    "name": "Claude Opus 5.6",
+    "thinking_level": "max",
+    "token_limit": 128000,
+    "python": "111111111111111111111111111111111111111111111111",
+    "python_median_output_tokens": 26962,
+    "no_tools": "--M-MM--M--M----M----MM---1--M-----M-1--1M----M-",
+    "no_tools_tried": "only the 15 tasks it had missed at High"
+   },
+   {
+    "id": "claude-haiku-5-5",
+    "name": "Claude Haiku 5.5",
+    "thinking_level": "max",
+    "token_limit": 128000,
+    "python": "111111111111111111111111111111111111111111111111",
+    "python_median_output_tokens": 141704,
+    "no_tools": "000M00M00000MM0M0MMMMMMMM0000M000000MMM0M0MMMMMM",
+    "no_tools_tried": "every task"
+   },
+   {
+    "id": "claude-opus-5-5",
+    "name": "Claude Opus 5.5",
+    "thinking_level": "max",
+    "token_limit": 128000,
+    "python": "111111111110111111111111111111111111111111110111",
+    "python_median_output_tokens": 43418,
+    "no_tools": "----------M---MM-----------------M-----M------M-",
+    "no_tools_tried": "six tasks drawn at random, then stopped because every reply was cut off"
+   }
+  ]
  }
 }

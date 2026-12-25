@@ -26,6 +26,7 @@ INDEX = {
         {"term": "Difficulty band", "text": "The groups of related tasks, sorted into three bands by how many attempts succeeded. The bands come from the same results they describe, so treat them as a description, not a finding."},
     ],
     "versions": [
+        {"date": "2026-12-25", "text": "Workday 100: four Claude models added in a table of their own, at their highest thinking level, with Python."},
         {"date": "2026-12-25", "text": "Workday 3: seven Claude models added in a table of their own, at their highest thinking level, with and without Python."},
         {"date": "2026-12-25", "text": "Scheduling: run dates of Hydra 1 Flash corrected."},
         {"date": "2026-12-25", "text": "Settings corrected on DeepSeek 1017 to 1214 and One model, five clients: top-p was 1.0, and temperature 0.2 or 1.0. No score changed."},
@@ -188,7 +189,7 @@ STUDIES = {
                      {"version": "1.0", "date": "2026-12-18", "text": "Ten systems."}]},
     "workday-100": {
         "name": "Workday 100", "title": "Workday 100 \u00b7 Model evaluations \u00b7 Benchmaxxing", "title_short": "Workday 100: {n_systems_w} systems on {n_tasks} harder work tasks",
-        "kind": "main", "date": "2026-12-23", "version": "1.1", "categories": KINDS, "group_by": "category",
+        "kind": "main", "date": "2026-12-23", "version": "1.2", "categories": KINDS, "group_by": "category",
         "question": "How long can a model follow exact rules without a single mistake, and without tools?",
         "description": "{n_systems_W} language-model systems on {n_tasks} long work tasks. None solved them all. With intervals, paired tests and every attempt.",
         "finding": "{first} solved {first_k} of {n_tasks} tasks and {second} solved {second_k}. The test cannot separate those two, and no system solved them all.",
@@ -200,14 +201,17 @@ STUDIES = {
                      {"term": "What a low score means", "text": "The system slipped, gave up or ran out of room before the end. That alone does not show that it is unintelligent or misunderstood the rules. "
                       "GPT-6.3 Astra solved {k[gpt-6-3-astra]} of these tasks and all 52 of [[workday-3|Workday 3]]."},
                      {"term": "What a high score means", "text": "The system can be exact for longer. It does not show better judgement, knowledge, writing or ideas, because nothing here tests them."},
-                     {"term": "What changes with tools", "text": "Most of the failures go away, at least for the two systems we tried. DeepSeek V4.1 Flash 1214 solved {k[deepseek-v4-1-flash-1214]} of {n_tasks} without tools and {code_k[deepseek-v4-1-flash-1214]} when it could write and run Python. "
-                      "Grok 4.7 went from {k[grok-4-7]} to {code_k[grok-4-7]}. They can usually turn these rules into a working program. What they could not do is carry out hundreds of steps themselves without a slip. See [[#tab-3|Table 3]]."},
+                     {"term": "What changes with tools", "text": "Most of the failures go away, for every system we tried. DeepSeek V4.1 Flash 1214 solved {k[deepseek-v4-1-flash-1214]} of {n_tasks} without tools and {code_k[deepseek-v4-1-flash-1214]} when it could write and run Python. "
+                      "Grok 4.7 went from {k[grok-4-7]} to {code_k[grok-4-7]}. They can usually turn these rules into a working program. What they could not do is carry out hundreds of steps themselves without a slip. See [[#tab-3|Table 3]]. "
+                      "Four Claude models at their highest thinking level solved between {cmax_lo} and {cmax_hi}. See [[#tab-4|Table 4]]."},
                      {"term": "Why it still matters", "text": "Models also do long work without code, such as following who approved what in a mail thread. A slip there is easy to miss, because the answer still looks complete."}]},
-        "facts_row": [("Tasks", "{n_tasks}"), ("Systems", "{n_systems}"), ("Attempts", "{attempts}"), ("Published", "{date}"),
+        "facts_row": [("Tasks", "{n_tasks}"), ("Systems", "{n_systems}"), ("Attempts", "{attempts}"), ("Published", "{date}, updated {updated}"),
                       ("Version", "{version}"), ("Grading", "Every part must be right")],
         "findings": [
             {"text": "No system solved all {n_tasks} tasks. {first} came closest with {first_k}, and {nobody} tasks were solved by none of the {n_systems_w} systems.", "figure": "fig-1"},
             {"text": "Code changes the picture. DeepSeek V4.1 Flash 1214 and Grok 4.7 solved none of the tasks on their own. When they could write and run Python they solved {code_k[deepseek-v4-1-flash-1214]} and {code_k[grok-4-7]} of the same {n_tasks}. Those runs do not count in the scores.", "figure": "tab-3"},
+            {"text": "With Python this test no longer separates strong models. At their highest thinking level Claude Sonnet 5.6, Opus 5.6 and Haiku 5.5 each solved all {n_tasks} tasks, and Opus 5.5 solved {cmax[claude-opus-5-5][python_k]}. "
+                     "Without tools, Haiku 5.5 solved {cmax[claude-haiku-5-5][plain_k]} at the same level.", "figure": "tab-4"},
             {"text": "{first} and {second} cannot be ranked. They disagreed on {p12_n} tasks, {p12_a} to {p12_b}, which is well within chance (adjusted p = {p12_p}).", "figure": "fig-2"},
             {"text": "A perfect score on [[workday-3|Workday 3]] says little about this test. GPT-6.3 Astra, Gemini 4 Neon High and Claude Fable 5.2 solved every task there. Here they solved "
                      "{k[gpt-6-3-astra]}, {k[gemini-4-neon-high]} and {k[claude-fable-5-2]} of {n_tasks}.", "figure": "fig-1"},
@@ -228,8 +232,13 @@ STUDIES = {
             {"id": "tab-2", "kind": "table", "number": 2, "title": "Score by kind of task", "caption": "Tasks solved of each kind, out of {kind_size_w}. Stronger shading means a larger share solved. With {kind_size_w} tasks of a kind, a difference of one or two means little."},
             {"id": "tab-3", "kind": "table", "number": 3, "title": "The same tasks with code allowed",
              "caption": "Two of the systems took the same {n_tasks} tasks again and could write and run Python. These results count in no score, chart or test above. DeepSeek V4.1 Flash 1214 used a simple loop of ours and Grok 4.7 used Grok Build, "
-                        "so the two rows are not a comparison between the models. Each had three hours per task. The other {n_not_code_w} systems were not run this way. "
+                        "so the two rows are not a comparison between the models. Each had three hours per task. Of the other {n_not_code_w} systems, only Claude Opus 5.6 was later run with Python, at Max. That run is in Table 4. "
                         "All {code_limit[deepseek-v4-1-flash-1214]} DeepSeek attempts that stopped at a limit had begun repeating the same few characters and filled the context with them."},
+            {"id": "tab-4", "kind": "table", "number": 4, "title": "Claude models at their highest thinking level",
+             "caption": "Tasks solved out of {n_tasks} with Python, and what happened without tools. These models ran at Max and were told their limits, so the results count in no score, chart or test above. "
+                        "Only Haiku 5.5 tried every task without tools. Sonnet 5.6 and Opus 5.5 stopped after the same six tasks, drawn at random, because every reply was cut off at {cmax[claude-opus-5-5][limit_text]} tokens. "
+                        "Opus 5.6 tried only the {cmax[claude-opus-5-6][plain_tried]} tasks it had missed at High, so its {cmax[claude-opus-5-6][plain_k]} are not a score. "
+                        "Both answers of Opus 5.5 that count as wrong with Python held the right result, but came with extra text when only the answer was allowed."},
             {"id": "fig-3", "kind": "figure", "number": 3, "title": "Every attempt",
              "caption": "One mark per system and task, {attempts} in all. Rows are tasks, grouped by kind and ordered by level: the higher the level, the longer the task. Columns are systems, best score first. "
                         "The last column counts the systems that solved the task."},
@@ -250,7 +259,9 @@ STUDIES = {
                        "When Grok 4.7 asked for a tool instead of answering, we also sent the task again. Every system received the same system message and task text. Codex and Grok Build join the two into one message and add instructions of their own. "
                        "In Codex these included a list of the add-on skills installed on our machine, which have nothing to do with the tasks. "
                        "DeepSeek V4.1 Flash 1214 ran on our own GPUs with temperature 0.7, top-p 1.0, seed 2718 and a context of 1,048,576 tokens.",
-                       "All runs are from 23 December 2026. Claude Fable 5.2 first ran 24 tasks, a half we had fixed before any system saw the tasks. We decided to run the other 24 after seeing those results. The other systems ran all {n_tasks} at once."],
+                       "All runs in the scores are from 23 December 2026. Claude Fable 5.2 first ran 24 tasks, a half we had fixed before any system saw the tasks. We decided to run the other 24 after seeing those results. The other systems ran all {n_tasks} at once.",
+                       "The Claude runs in [[#tab-4|Table 4]] are separate. They used the same tasks in Claude Code on 24 December 2026, one submission per task. A few extra sentences in the system message stated the limits and advised finishing before them: "
+                       "{cmax[claude-opus-5-6][limit_text]} tokens for each reply and, with Python, up to 300 scripts within three hours."],
         "grading": ["A task counts only if every part of the answer is right. A program compared each answer with a computed key, and no model judged anything. We gave no credit for speed, length or partly correct work. "
                     "An answer cut off at the output limit counts as a failure and is marked separately."],
         "methods": [{"id": "keys", "title": "How we checked the keys", "text": "Two methods written separately had to agree on the key of every task. Then a model that is not in the results, GPT-6.1 Sol, got only the text of each task and was allowed to write code. It reproduced all 48 keys. In the run with code, every task was solved by at least one of the two systems. "
@@ -269,7 +280,7 @@ STUDIES = {
                    "The output limits differed. Under a limit of 128,000 tokens Gemini 4 Neon High would have scored lower. With a higher limit Claude Fable 5.2 might have scored higher. See [[#tab-1|Table 1]].",
                    "Each system tried each task once, and a second try can go differently. We did not measure by how much.",
                    "There are only {n_kinds_w} kinds of task, and tasks of one kind are related. The second interval in [[#fig-1|Figure 1]] allows for this. The p values in [[#fig-2|Figure 2]] do not, so borderline ones are somewhat too small.",
-                   "\"High\" reasoning does not mean the same thing in every product. GPT-6.3 Astra wrote a median of {median[gpt-6-3-astra]} tokens per task and Gemini 4 Neon High {median[gemini-4-neon-high]}. We did not try higher settings.",
+                   "\"High\" reasoning does not mean the same thing in every product. GPT-6.3 Astra wrote a median of {median[gpt-6-3-astra]} tokens per task and Gemini 4 Neon High {median[gemini-4-neon-high]}. The scores use High only. A few Claude runs at Max are in [[#tab-4|Table 4]].",
                    "We keep the tasks private so they stay useful. Readers can check our arithmetic from the data below but cannot rerun the test."],
         "related": {
             "lead": "The idea behind this test is not new. Several groups have shown that models lose track when a task gets long, and that code often fixes it. These are the closest we found when we searched in December 2026.",
@@ -282,7 +293,8 @@ STUDIES = {
                      {"name": "Panda and others, 2026", "url": "https://arxiv.org/abs/2605.00817", "text": "Written arithmetic procedures. Average accuracy fell from 63% at 5 steps to 20% at 95 steps."}],
             "close": "We found no other test that combines long written rules from several kinds of office and systems work, marking in which every part must be right, and the same tasks with and without code. We may have missed one."},
         "toc": [{"id": "measures", "label": "What this test measures"}] + STANDARD_TOC[:-1] + [{"id": "related", "label": "Earlier work"}] + STANDARD_TOC[-1:], "run_rows": WORKDAY_100_RUNS,
-        "versions": [{"version": "1.1", "date": "2026-12-24", "text": "Corrected the settings: DeepSeek V4.1 Flash 1214 ran at top-p 1.0, not 0.95 as this page said. No answer or score changed."},
+        "versions": [{"version": "1.2", "date": "2026-12-25", "text": "Added a separate table with four Claude models at their highest thinking level, with Python and, in part, without tools. No earlier score, rank or test changed."},
+                     {"version": "1.1", "date": "2026-12-24", "text": "Corrected the settings: DeepSeek V4.1 Flash 1214 ran at top-p 1.0, not 0.95 as this page said. No answer or score changed."},
                      {"version": "1.0", "date": "2026-12-23", "text": "First publication, with six systems."}]},
     "scheduling": {
         "name": "Scheduling & Optimisation", "title": "Scheduling & Optimisation \u00b7 Model evaluations \u00b7 Benchmaxxing", "title_short": "Scheduling & Optimisation: {n_systems_w} systems on {n_tasks} programming tasks",

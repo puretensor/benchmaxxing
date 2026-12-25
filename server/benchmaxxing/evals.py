@@ -349,6 +349,30 @@ def claude_runs(st, d, n):
     return {"added": x["added"], "rows": rows}
 
 
+def claude_max(st, d, n):
+    """A side run of Workday 100: Claude models at Max, told their limits. All tasks with Python. Without tools some models tried only a part,
+    so those counts are no scores. None of this enters a score, a rank, an interval or a test."""
+    x = d.get("claude_max")
+    if not x:
+        return None
+    need(st, is_date(x["added"]) and is_date(x["run"]), "claude_max: added and run must be dates")
+    unique(st, "claude_max", x["systems"])
+    rows = []
+    for s in x["systems"]:
+        need(st, s["thinking_level"] == "max", f'{s["name"]}: claude_max holds runs at max only')
+        need(st, type(s["token_limit"]) is int and s["token_limit"] > 0, f'{s["name"]}: token_limit must be a number of tokens')
+        need(st, type(s["python_median_output_tokens"]) is int and s["python_median_output_tokens"] > 0, f'{s["name"]}: python_median_output_tokens must be a number of tokens')
+        check_string(st, s["name"] + ", python", s["python"], n, "10M")
+        check_string(st, s["name"] + ", no_tools", s["no_tools"], n, "".join(x["codes"]))
+        p, o = s["python"], s["no_tools"]
+        need(st, len(o.replace("-", "")) > 0, f'{s["name"]}: no task tried without tools')
+        rows.append({"id": s["id"], "name": s["name"], "n": n, "limit_text": f'{s["token_limit"]:,}', "python_k": p.count("1"), "python_wrong": p.count("0"), "python_cut": p.count("M"),
+                     "median_text": f'{s["python_median_output_tokens"]:,}', "plain_tried": n - o.count("-"), "plain_k": o.count("1"), "plain_wrong": o.count("0"), "plain_cut": o.count("M")})
+    for a, b in zip(rows, rows[1:]):
+        need(st, a["python_k"] >= b["python_k"], f'claude_max: list {b["name"]} above {a["name"]}')
+    return {"added": x["added"], "rows": rows}
+
+
 def workday_100(d, c):
     """Workday 3's numbers, and how the attempts ended against the output limit of each system."""
     st = d["study"]
@@ -377,7 +401,11 @@ def workday_100(d, c):
                      "n": n, "median_text": f'{w["median_output_tokens"]:,}', "plain_median_text": f["median"][w["id"]]})
     unique(st, "with_code", side)
     f.update(code_k={r["id"]: r["k"] for r in side}, code_plain={r["id"]: r["plain"] for r in side}, code_limit={r["id"]: r["limit"] for r in side}, n_code=len(side), n_not_code=len(rows) - len(side))
-    return {**out, "endings": rows, "with_code": side}
+    cl = claude_max(st, d, n)
+    if cl:
+        f.update(cmax={r["id"]: r for r in cl["rows"]}, cmax_lo=min(r["python_k"] for r in cl["rows"]), cmax_hi=max(r["python_k"] for r in cl["rows"]), n_cmax=len(cl["rows"]))
+        out["updated"] = max(out["updated"], cl["added"])
+    return {**out, "endings": rows, "with_code": side, "claude_max": cl}
 
 
 # ---------------------------------------------------------------- Scheduling
