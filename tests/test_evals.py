@@ -643,7 +643,10 @@ CLAUDE = {"claude-sonnet-5-6": (52, 52, 0, 0), "claude-opus-5-6": (51, 52, 0, 0)
 def test_the_claude_runs_are_shown_and_enter_no_score(client, built):
     v, d = built["studies"]["workday-3"], raw("workday-3")
     assert {r["id"]: (r["plain_k"], r["python_k"], r["plain_cut"], r["python_cut"]) for r in v["claude"]["rows"]} == CLAUDE
+    assert {r["id"]: (r["plain_inside"], r["python_inside"]) for r in v["claude"]["rows"] if (r["plain_inside"], r["python_inside"]) != (r["plain_k"], r["python_k"])} == \
+           {"claude-sonnet-5-5": (41, 50), "claude-opus-4-5": (24, 33), "claude-haiku-4-5": (8, 16)}                # graded again from the answer inside the reply
     page = client.get("/evaluations/workday-3").text
+    assert "Opus 4.5 would have solved 24 without tools and 33 with Python, Haiku 4.5 8 and 16, and Sonnet 5.5 50 with Python" in page
     table = page[page.index('aria-labelledby="tab-3-t"'):]
     table = table[:table.index("</table>")]
     assert [(m, int(a), int(b)) for m, a, b in re.findall(r'data-l="Model">([^<]+)</th>.*?without tools"><b>(\d+)</b>.*?with Python"><b>(\d+)</b>', table, re.S)] == \
@@ -657,6 +660,7 @@ def test_the_claude_runs_are_shown_and_enter_no_score(client, built):
     (lambda x: x["systems"][0].update(python="1" * 51), "expected 52 outcomes"),
     (lambda x: x["systems"][0].update(no_tools="1" * 51 + "Q"), "unknown outcome 'Q'"),
     (lambda x: x["systems"][0].update(thinking_level="huge"), "unknown thinking level"),
+    (lambda x: x["systems"][5]["answer_inside"].update(python=3), "answer_inside does not fit"),
     (lambda x: x["systems"].reverse(), "above"),
 ])
 def test_bad_claude_runs_are_refused(change, says):

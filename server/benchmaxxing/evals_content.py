@@ -122,7 +122,7 @@ STANDARD_TOC = [{"id": "summary", "label": "Summary"}, {"id": "results", "label"
 STUDIES = {
     "workday-3": {
         "name": "Workday 3", "title": "Workday 3 \u00b7 Model evaluations \u00b7 Benchmaxxing", "title_short": "Workday 3: {n_systems_w} systems on {n_tasks} work tasks",
-        "kind": "main", "date": "2026-12-18", "version": "1.6", "categories": CATEGORIES,
+        "kind": "main", "date": "2026-12-18", "version": "1.7", "categories": CATEGORIES,
         "question": "Which systems deliver complete, correct office and engineering work from a single request?",
         "description": "{n_systems_W} language-model systems on {n_tasks} new work tasks in engineering, evidence, mail and planning, with intervals, paired tests and every attempt.",
         "finding": "{leaders} solved all {n_tasks} tasks. The test cannot separate the top {top_indistinct_w} systems from one another.",
@@ -155,7 +155,9 @@ STUDIES = {
              "caption": "Within each category, the groups of tasks at one level are sorted into three bands by the share of attempts solved. The bands come from these same results, so they describe the test and do not test anything."},
             {"id": "tab-3", "kind": "table", "number": 3, "title": "Claude models at their highest thinking level",
              "caption": "Tasks solved out of {n_tasks}, once without tools and once with Python. Cut off counts the answers that reached the token limit, which count as failures. "
-                        "These models were told their limit and the systems above were not, so these results count in no score, chart or test above. Opus 5.5 and Sonnet 5.5 also appear above, at High."}],
+                        "These models were told their limit and the systems above were not, so these results count in no score, chart or test above. Opus 5.5 and Sonnet 5.5 also appear above, at High. "
+                        "Some answers failed only because of extra text around them. If we read just the answer inside, Opus 4.5 would have solved {claude[claude-opus-4-5][plain_inside]} without tools and {claude[claude-opus-4-5][python_inside]} with Python, "
+                        "Haiku 4.5 {claude[claude-haiku-4-5][plain_inside]} and {claude[claude-haiku-4-5][python_inside]}, and Sonnet 5.5 {claude[claude-sonnet-5-5][python_inside]} with Python. The other counts would stay the same."}],
         "tasks": {"intro": "Every level of every category has two tasks, newly generated and fixed before any system ran. We did not look at whether a model could solve a task before including it. All records, people and machines in the tasks are invented.",
                   "items": [{"name": "Engineering (14 tasks, 7 levels)", "text": "Write one Python module that rebuilds state from an event ledger, replays exported records and schedules work. It must be right on 12 inputs the model never sees and on 3 replay batches of 4 inputs each."},
                             {"name": "Evidence (16 tasks, 8 levels)", "text": "Apply written rules to a stream of records. Give each decision with the exact set of records that supports it, before and after some records are withdrawn."},
@@ -180,7 +182,8 @@ STUDIES = {
         "toc": STANDARD_TOC, "run_rows": WORKDAY_RUNS,
         # shown when the reader points at the thinking level of the row
         "level_notes": {"deepseek-v4-1-flash-1214": "Shown at High, where it solved 46 of 52. At Max it solved 43. With one try per task, a gap that size can be chance (p = 0.51)."},
-        "versions": [{"version": "1.6", "date": "2026-12-25", "text": "Added a separate table with seven Claude models at their highest thinking level, with and without Python. No earlier score, rank or test changed."},
+        "versions": [{"version": "1.7", "date": "2026-12-25", "text": "Table 3 now says how many answers failed only because of extra text around them. No score changed."},
+                     {"version": "1.6", "date": "2026-12-25", "text": "Added a separate table with seven Claude models at their highest thinking level, with and without Python. No earlier score, rank or test changed."},
                      {"version": "1.5", "date": "2026-12-24", "text": "DeepSeek V4.1 Flash 1017, Qwen4-35B-A3B MXFP8 and Muse Glimmer 1.5 30B BF16 updated, now at the maximum level (were 36, 20 and 39 of 52 at High). Ranks, tests and bands are worked out again from the new data."},
                      {"version": "1.4", "date": "2026-12-24", "text": "DeepSeek V4.1 Flash 1214 updated, now at High (was 43 of 52 at Max). Ranks, tests and bands are worked out again from the new data."},
                      {"version": "1.3", "date": "2026-12-24", "text": "Added GLM-5.4 in our own 3-bit build, run at Max, on the same frozen tasks. DeepSeek V4.1 Flash 1214 updated, now at Max (was 46 of 52 at High). Ranks, tests and bands are worked out again from the new data."},
@@ -191,8 +194,8 @@ STUDIES = {
         "name": "Workday 100", "title": "Workday 100 \u00b7 Model evaluations \u00b7 Benchmaxxing", "title_short": "Workday 100: {n_systems_w} systems on {n_tasks} harder work tasks",
         "kind": "main", "date": "2026-12-23", "version": "1.2", "categories": KINDS, "group_by": "category",
         "question": "How long can a model follow exact rules without a single mistake, and without tools?",
-        "description": "{n_systems_W} language-model systems on {n_tasks} long work tasks. None solved them all. With intervals, paired tests and every attempt.",
-        "finding": "{first} solved {first_k} of {n_tasks} tasks and {second} solved {second_k}. The test cannot separate those two, and no system solved them all.",
+        "description": "{n_systems_W} language-model systems on {n_tasks} long work tasks. None solved them all without tools. With intervals, paired tests and every attempt.",
+        "finding": "Without tools, {first} solved {first_k} of {n_tasks} tasks and {second} solved {second_k}. The test cannot separate those two, and no system solved them all.",
         "caution": "This measures exactness over long work without tools. It is not a ranking of intelligence.",
         "measures": {
             "lead": "This is a test of exactness, not of intelligence. It asks one thing: can a system follow given rules through hundreds of steps, without tools and without a single slip?",
@@ -201,17 +204,17 @@ STUDIES = {
                      {"term": "What a low score means", "text": "The system slipped, gave up or ran out of room before the end. That alone does not show that it is unintelligent or misunderstood the rules. "
                       "GPT-6.3 Astra solved {k[gpt-6-3-astra]} of these tasks and all 52 of [[workday-3|Workday 3]]."},
                      {"term": "What a high score means", "text": "The system can be exact for longer. It does not show better judgement, knowledge, writing or ideas, because nothing here tests them."},
-                     {"term": "What changes with tools", "text": "Most of the failures go away, for every system we tried. DeepSeek V4.1 Flash 1214 solved {k[deepseek-v4-1-flash-1214]} of {n_tasks} without tools and {code_k[deepseek-v4-1-flash-1214]} when it could write and run Python. "
+                     {"term": "What changes with tools", "text": "Most of the failures go away. Each of the six systems we ran with Python solved at least {code_k[deepseek-v4-1-flash-1214]}. DeepSeek V4.1 Flash 1214 solved {k[deepseek-v4-1-flash-1214]} of {n_tasks} without tools and {code_k[deepseek-v4-1-flash-1214]} when it could write and run Python. "
                       "Grok 4.7 went from {k[grok-4-7]} to {code_k[grok-4-7]}. They can usually turn these rules into a working program. What they could not do is carry out hundreds of steps themselves without a slip. See [[#tab-3|Table 3]]. "
                       "Four Claude models at their highest thinking level solved between {cmax_lo} and {cmax_hi}. See [[#tab-4|Table 4]]."},
                      {"term": "Why it still matters", "text": "Models also do long work without code, such as following who approved what in a mail thread. A slip there is easy to miss, because the answer still looks complete."}]},
         "facts_row": [("Tasks", "{n_tasks}"), ("Systems", "{n_systems}"), ("Attempts", "{attempts}"), ("Published", "{date}, updated {updated}"),
                       ("Version", "{version}"), ("Grading", "Every part must be right")],
         "findings": [
-            {"text": "No system solved all {n_tasks} tasks. {first} came closest with {first_k}, and {nobody} tasks were solved by none of the {n_systems_w} systems.", "figure": "fig-1"},
+            {"text": "Without tools, no system solved all {n_tasks} tasks. {first} came closest with {first_k}, and {nobody} tasks were solved by none of the {n_systems_w} systems.", "figure": "fig-1"},
             {"text": "Code changes the picture. DeepSeek V4.1 Flash 1214 and Grok 4.7 solved none of the tasks on their own. When they could write and run Python they solved {code_k[deepseek-v4-1-flash-1214]} and {code_k[grok-4-7]} of the same {n_tasks}. Those runs do not count in the scores.", "figure": "tab-3"},
-            {"text": "With Python this test no longer separates strong models. At their highest thinking level Claude Sonnet 5.6, Opus 5.6 and Haiku 5.5 each solved all {n_tasks} tasks, and Opus 5.5 solved {cmax[claude-opus-5-5][python_k]}. "
-                     "Without tools, Haiku 5.5 solved {cmax[claude-haiku-5-5][plain_k]} at the same level.", "figure": "tab-4"},
+            {"text": "With Python these tasks are within reach. At their highest thinking level Claude Sonnet 5.6, Opus 5.6 and Haiku 5.5 each solved all {n_tasks} tasks, and Opus 5.5 solved {cmax[claude-opus-5-5][python_k]}. "
+                     "Without tools, Haiku 5.5 solved none of them at the same level.", "figure": "tab-4"},
             {"text": "{first} and {second} cannot be ranked. They disagreed on {p12_n} tasks, {p12_a} to {p12_b}, which is well within chance (adjusted p = {p12_p}).", "figure": "fig-2"},
             {"text": "A perfect score on [[workday-3|Workday 3]] says little about this test. GPT-6.3 Astra, Gemini 4 Neon High and Claude Fable 5.2 solved every task there. Here they solved "
                      "{k[gpt-6-3-astra]}, {k[gemini-4-neon-high]} and {k[claude-fable-5-2]} of {n_tasks}.", "figure": "fig-1"},
@@ -238,7 +241,7 @@ STUDIES = {
              "caption": "Tasks solved out of {n_tasks} with Python, and what happened without tools. These models ran at Max and were told their limits, so the results count in no score, chart or test above. "
                         "Only Haiku 5.5 tried every task without tools. Sonnet 5.6 and Opus 5.5 stopped after the same six tasks, drawn at random, because every reply was cut off at {cmax[claude-opus-5-5][limit_text]} tokens. "
                         "Opus 5.6 tried only the {cmax[claude-opus-5-6][plain_tried]} tasks it had missed at High, so its {cmax[claude-opus-5-6][plain_k]} are not a score. "
-                        "Both answers of Opus 5.5 that count as wrong with Python held the right result, but came with extra text when only the answer was allowed."},
+                        "Both answers of Opus 5.5 that count as wrong with Python held the right result, but came with extra text when only the answer was allowed. The median output adds up all replies to a task."},
             {"id": "fig-3", "kind": "figure", "number": 3, "title": "Every attempt",
              "caption": "One mark per system and task, {attempts} in all. Rows are tasks, grouped by kind and ordered by level: the higher the level, the longer the task. Columns are systems, best score first. "
                         "The last column counts the systems that solved the task."},

@@ -319,7 +319,7 @@ def workday(d, c):
     facts.update(widest=w["name"], widest_lo=facts["cat_lo"][w["id"]], widest_hi=facts["cat_hi"][w["id"]], widest_n=w["tasks"])
     side = claude_runs(st, d, T)
     if side:
-        facts.update(claude={r["id"]: {"plain": r["plain_k"], "python": r["python_k"]} for r in side["rows"]}, n_claude=len(side["rows"]))
+        facts.update(claude={r["id"]: {"plain": r["plain_k"], "python": r["python_k"], "plain_inside": r["plain_inside"], "python_inside": r["python_inside"]} for r in side["rows"]}, n_claude=len(side["rows"]))
     return {"claude": side, "systems": sysv, "categories": categories, "ceiling": {"tasks": T, "systems": perfect}, "matrix": matrix, "pairwise": pw,
             "difficulty": dif, "levels": lv, "codes": [{"code": k, "state": STATES[k], "text": v} for k, v in codes.items()],
             "groups": {"count": len(gkeys), "size": gsize[0] if len(set(gsize)) == 1 else None},
@@ -342,7 +342,8 @@ def claude_runs(st, d, n):
         need(st, type(s["token_limit"]) is int and s["token_limit"] > 0, f'{s["name"]}: token_limit must be a number of tokens')
         for k in ("no_tools", "python"):
             check_string(st, f'{s["name"]}, {k}', s[k], n, "".join(x["codes"]))
-        rows.append({"id": s["id"], "name": s["name"], "level": C.CLAUDE_LEVELS[s["thinking_level"]], "n": n, "limit_text": f'{s["token_limit"]:,}',
+            need(st, type(s["answer_inside"][k]) is int and s[k].count("1") <= s["answer_inside"][k] <= s[k].count("1") + s[k].count("0"), f'{s["name"]}: answer_inside does not fit {k}')
+        rows.append({"plain_inside": s["answer_inside"]["no_tools"], "python_inside": s["answer_inside"]["python"], "id": s["id"], "name": s["name"], "level": C.CLAUDE_LEVELS[s["thinking_level"]], "n": n, "limit_text": f'{s["token_limit"]:,}',
                      "plain_k": s["no_tools"].count("1"), "plain_cut": s["no_tools"].count("M"), "python_k": s["python"].count("1"), "python_cut": s["python"].count("M")})
     for a, b in zip(rows, rows[1:]):
         need(st, a["plain_k"] >= b["plain_k"], f'claude_at_highest_level: list {b["name"]} above {a["name"]}')
