@@ -26,6 +26,7 @@ INDEX = {
         {"term": "Difficulty band", "text": "The groups of related tasks, sorted into three bands by how many attempts succeeded. The bands come from the same results they describe, so treat them as a description, not a finding."},
     ],
     "versions": [
+        {"date": "2026-12-25", "text": "Workday 3: seven Claude models added in a table of their own, at their highest thinking level, with and without Python."},
         {"date": "2026-12-25", "text": "Scheduling: run dates of Hydra 1 Flash corrected."},
         {"date": "2026-12-25", "text": "Settings corrected on DeepSeek 1017 to 1214 and One model, five clients: top-p was 1.0, and temperature 0.2 or 1.0. No score changed."},
         {"date": "2026-12-24", "text": "Workday 3: DeepSeek V4.1 Flash 1017, Qwen4-35B-A3B MXFP8 and Muse Glimmer 1.5 30B BF16 updated."},
@@ -41,6 +42,8 @@ INDEX = {
 
 # Shown with the scores, and only when it is true: every run on our own GPUs is at its system's highest level.
 MAX_LINE = "Our local models are always tested at their maximum thinking level."
+
+CLAUDE_LEVELS = {"max": "Max", "high": "High, its highest", "budget": "Budget of 63,999 tokens, its highest"}
 
 STATISTICS = {
     "wilson": {"id": "wilson", "title": "Scores and 95% intervals", "text": "A score is solved tasks over tasks. Its 95% interval is the Wilson score interval, "
@@ -118,7 +121,7 @@ STANDARD_TOC = [{"id": "summary", "label": "Summary"}, {"id": "results", "label"
 STUDIES = {
     "workday-3": {
         "name": "Workday 3", "title": "Workday 3 \u00b7 Model evaluations \u00b7 Benchmaxxing", "title_short": "Workday 3: {n_systems_w} systems on {n_tasks} work tasks",
-        "kind": "main", "date": "2026-12-18", "version": "1.5", "categories": CATEGORIES,
+        "kind": "main", "date": "2026-12-18", "version": "1.6", "categories": CATEGORIES,
         "question": "Which systems deliver complete, correct office and engineering work from a single request?",
         "description": "{n_systems_W} language-model systems on {n_tasks} new work tasks in engineering, evidence, mail and planning, with intervals, paired tests and every attempt.",
         "finding": "{leaders} solved all {n_tasks} tasks. The test cannot separate the top {top_indistinct_w} systems from one another.",
@@ -130,7 +133,9 @@ STUDIES = {
             {"text": "Equal totals can hide different work. {pair_a} and {pair_b} both solved {pair_a_k}, but not the same {pair_a_k}: each solved {pair_only} the other missed.", "figure": "fig-2"},
             {"text": "Most tasks were too easy to tell the strongest systems apart. Only {top_missed} of the {n_tasks} were missed by any of the top {top_indistinct_w}.", "figure": "fig-4"},
             {"text": "{widest} separates the systems most, with scores from {widest_lo} to {widest_hi} of {widest_n}. "
-                     "The {n_planners_w} systems that solved every planning task solved between {planners_lo} and {planners_hi} of the engineering tasks.", "figure": "tab-1"}],
+                     "The {n_planners_w} systems that solved every planning task solved between {planners_lo} and {planners_hi} of the engineering tasks.", "figure": "tab-1"},
+            {"text": "We also ran {n_claude_w} Claude models at their highest thinking level. Without tools, Sonnet 5.6 solved {claude[claude-sonnet-5-6][plain]} and Opus 5.6 solved {claude[claude-opus-5-6][plain]}, while the older Opus 4.5 solved {claude[claude-opus-4-5][plain]} and Haiku 4.5 solved {claude[claude-haiku-4-5][plain]}. "
+                     "These runs were told their token limit, so they stand apart from the scores above.", "figure": "tab-3"}],
         "figures": [
             {"id": "fig-1", "kind": "figure", "number": 1, "title": "Score of each system",
              "caption": "Tasks solved out of {n_tasks}. The thick line is the 95% interval of the score. The thin line below it is the group resampling: how far the score would move with another draw of the "
@@ -146,7 +151,10 @@ STUDIES = {
              "caption": "Number of tasks, by how many of the {n_systems} systems solved them. {informative} of {n_tasks} tasks fall between none and all (filled bars). "
                         "Only those tell the systems apart."},
             {"id": "tab-2", "kind": "table", "number": 2, "title": "Provisional difficulty bands",
-             "caption": "Within each category, the groups of tasks at one level are sorted into three bands by the share of attempts solved. The bands come from these same results, so they describe the test and do not test anything."}],
+             "caption": "Within each category, the groups of tasks at one level are sorted into three bands by the share of attempts solved. The bands come from these same results, so they describe the test and do not test anything."},
+            {"id": "tab-3", "kind": "table", "number": 3, "title": "Claude models at their highest thinking level",
+             "caption": "Tasks solved out of {n_tasks}, once without tools and once with Python. Cut off counts the answers that reached the token limit, which count as failures. "
+                        "These models were told their limit and the systems above were not, so these results count in no score, chart or test above. Opus 5.5 and Sonnet 5.5 also appear above, at High."}],
         "tasks": {"intro": "Every level of every category has two tasks, newly generated and fixed before any system ran. We did not look at whether a model could solve a task before including it. All records, people and machines in the tasks are invented.",
                   "items": [{"name": "Engineering (14 tasks, 7 levels)", "text": "Write one Python module that rebuilds state from an event ledger, replays exported records and schedules work. It must be right on 12 inputs the model never sees and on 3 replay batches of 4 inputs each."},
                             {"name": "Evidence (16 tasks, 8 levels)", "text": "Apply written rules to a stream of records. Give each decision with the exact set of records that supports it, before and after some records are withdrawn."},
@@ -155,7 +163,9 @@ STUDIES = {
         "conditions": ["Each run is one submission per task, with no tools. We set no limit on output length, except 122,880 tokens for GLM-5.4, which reached it on {at_limit[glm-5-4-3bit]} of its {n_tasks} answers. Claude Code has its own limit of 64,000 tokens, which no answer reached. We did not retry finished answers. "
                        "Every system received the same system message and task text. Vendor clients add instructions of their own, and Antigravity joins the system message and the task into one message. "
                        "The systems on our own GPUs used temperature 0.7, seed 2718 and a context of 1,048,576 tokens, or 131,072 for GLM-5.4. Top-p was 0.95, except for the two DeepSeek checkpoints: we sent 0.95 to them too, but their server fixes it at 1.0. "
-                       "The runs shown were added on {added}, all with the same tasks."],
+                       "The runs shown were added on {added}, all with the same tasks.",
+                       "The Claude runs in [[#tab-3|Table 3]] are separate. They used the same tasks in Claude Code on 24 December 2026, one submission per task and setting. One extra sentence or two in the system message stated the limits: 128,000 tokens for each reply, or 64,000 for the two 4.5 models. "
+                       "With Python, a model could also run up to 300 scripts within three hours. The safety filter stopped the first try of Opus 5.6 at one task without tools. The client tried again by itself and that answer was right, but we count the task as missed."],
         "grading": ["A task counts only if everything in it is right. One wrong check fails the whole task. Programs ran in an isolated Python 3.12 sandbox, and all other answers were compared with a computed key. "
                     "No model judged any answer. We gave no credit for speed, length or partly correct work. An answer that ran out of context, stopped at the output limit or could not be read counts as a failure."],
         "methods": [{"id": "exclusions", "title": "Exclusions", "text": "None. Every answer of every run shown is in the results."}],
@@ -169,7 +179,8 @@ STUDIES = {
         "toc": STANDARD_TOC, "run_rows": WORKDAY_RUNS,
         # shown when the reader points at the thinking level of the row
         "level_notes": {"deepseek-v4-1-flash-1214": "Shown at High, where it solved 46 of 52. At Max it solved 43. With one try per task, a gap that size can be chance (p = 0.51)."},
-        "versions": [{"version": "1.5", "date": "2026-12-24", "text": "DeepSeek V4.1 Flash 1017, Qwen4-35B-A3B MXFP8 and Muse Glimmer 1.5 30B BF16 updated, now at the maximum level (were 36, 20 and 39 of 52 at High). Ranks, tests and bands are worked out again from the new data."},
+        "versions": [{"version": "1.6", "date": "2026-12-25", "text": "Added a separate table with seven Claude models at their highest thinking level, with and without Python. No earlier score, rank or test changed."},
+                     {"version": "1.5", "date": "2026-12-24", "text": "DeepSeek V4.1 Flash 1017, Qwen4-35B-A3B MXFP8 and Muse Glimmer 1.5 30B BF16 updated, now at the maximum level (were 36, 20 and 39 of 52 at High). Ranks, tests and bands are worked out again from the new data."},
                      {"version": "1.4", "date": "2026-12-24", "text": "DeepSeek V4.1 Flash 1214 updated, now at High (was 43 of 52 at Max). Ranks, tests and bands are worked out again from the new data."},
                      {"version": "1.3", "date": "2026-12-24", "text": "Added GLM-5.4 in our own 3-bit build, run at Max, on the same frozen tasks. DeepSeek V4.1 Flash 1214 updated, now at Max (was 46 of 52 at High). Ranks, tests and bands are worked out again from the new data."},
                      {"version": "1.2", "date": "2026-12-24", "text": "Corrected the settings: the two DeepSeek checkpoints ran at top-p 1.0, not 0.95 as this page said. Every row now states its thinking level. No answer or score changed."},

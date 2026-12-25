@@ -399,5 +399,73 @@
    "thinking_level": "high",
    "outcomes": "000001X00000001011010000X000001111111000100010000010"
   }
- ]
+ ],
+ "claude_at_highest_level": {
+  "added": "2026-12-25",
+  "run": "2026-12-24",
+  "codes": {
+   "1": "every check passed",
+   "0": "delivered, but at least one check failed",
+   "M": "stopped at its token limit before answering",
+   "R": "stopped by the vendor's safety filter on the first try"
+  },
+  "systems": [
+   {
+    "id": "claude-sonnet-5-6",
+    "name": "Claude Sonnet 5.6",
+    "thinking_level": "max",
+    "token_limit": 128000,
+    "no_tools": "1111111111111111111111111111111111111111111111111111",
+    "python": "1111111111111111111111111111111111111111111111111111"
+   },
+   {
+    "id": "claude-opus-5-6",
+    "name": "Claude Opus 5.6",
+    "thinking_level": "max",
+    "token_limit": 128000,
+    "no_tools": "11111111111111111111111111111111111111111111111111R1",
+    "python": "1111111111111111111111111111111111111111111111111111"
+   },
+   {
+    "id": "claude-opus-5-5",
+    "name": "Claude Opus 5.5",
+    "thinking_level": "max",
+    "token_limit": 128000,
+    "no_tools": "1111M111111M1M11111111111111111111001111111111111111",
+    "python": "1111111111111111111111111111111111011111111111111111"
+   },
+   {
+    "id": "claude-sonnet-5-5",
+    "name": "Claude Sonnet 5.5",
+    "thinking_level": "max",
+    "token_limit": 128000,
+    "no_tools": "1111MMMMMMMMMM111111111111111111111M1111111111111111",
+    "python": "1111111111111011111111111111111111MM1111111111111111"
+   },
+   {
+    "id": "claude-haiku-5-5",
+    "name": "Claude Haiku 5.5",
+    "thinking_level": "max",
+    "token_limit": 128000,
+    "no_tools": "10MMMMMMMMMMMM11111111MM1111MM1111MMM1MM1111MM1MM1MM",
+    "python": "001001000MMMMM11111111M111111M1111M1011M111111111111"
+   },
+   {
+    "id": "claude-opus-4-5",
+    "name": "Claude Opus 4.5",
+    "thinking_level": "high",
+    "token_limit": 64000,
+    "no_tools": "101000000000000101011010000000000100000100000MMMMMMM",
+    "python": "0000000100000011111110011011010101001001000001100111"
+   },
+   {
+    "id": "claude-haiku-4-5",
+    "name": "Claude Haiku 4.5",
+    "thinking_level": "budget",
+    "token_limit": 64000,
+    "no_tools": "00000000000000101001000000000001010100000101MM000000",
+    "python": "0000000000000000000000000000000100000000100000001111"
+   }
+  ]
+ }
 }

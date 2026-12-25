@@ -633,3 +633,34 @@ def test_the_claims_in_the_main_summaries_hold_in_the_data(built):
     assert s["facts"]["hard_level"] == 6 == min(by, key=lambda lv: sum(by[lv]) / n[lv])                     # the hardest level
     assert max(by, key=lambda lv: (sum(by[lv][:2]) - sum(by[lv][2:])) / n[lv]) == 6                         # and the widest gap
     assert s["facts"]["last_near"] == sum(18 <= x < 24 for x in r["systems"][-1]["checks"]) == 6
+
+
+# ---------------------------------------------------------------- the Claude side run of Workday 3
+CLAUDE = {"claude-sonnet-5-6": (52, 52, 0, 0), "claude-opus-5-6": (51, 52, 0, 0), "claude-opus-5-5": (47, 51, 3, 0), "claude-sonnet-5-5": (41, 49, 11, 2),
+          "claude-haiku-5-5": (24, 35, 27, 9), "claude-opus-4-5": (9, 22, 7, 0), "claude-haiku-4-5": (8, 6, 2, 0)}      # counted apart, from the grader's own files
+
+
+def test_the_claude_runs_are_shown_and_enter_no_score(client, built):
+    v, d = built["studies"]["workday-3"], raw("workday-3")
+    assert {r["id"]: (r["plain_k"], r["python_k"], r["plain_cut"], r["python_cut"]) for r in v["claude"]["rows"]} == CLAUDE
+    page = client.get("/evaluations/workday-3").text
+    table = page[page.index('aria-labelledby="tab-3-t"'):]
+    table = table[:table.index("</table>")]
+    assert [(m, int(a), int(b)) for m, a, b in re.findall(r'data-l="Model">([^<]+)</th>.*?without tools"><b>(\d+)</b>.*?with Python"><b>(\d+)</b>', table, re.S)] == \
+           [(r["name"], *CLAUDE[r["id"]][:2]) for r in v["claude"]["rows"]]
+    del d["claude_at_highest_level"]
+    without = evals.workday(d, evals_content.STUDIES["workday-3"])
+    assert without["claude"] is None and all(without[k] == v[k] for k in ("systems", "pairwise", "difficulty", "levels", "matrix"))
+
+
+@pytest.mark.parametrize("change, says", [
+    (lambda x: x["systems"][0].update(python="1" * 51), "expected 52 outcomes"),
+    (lambda x: x["systems"][0].update(no_tools="1" * 51 + "Q"), "unknown outcome 'Q'"),
+    (lambda x: x["systems"][0].update(thinking_level="huge"), "unknown thinking level"),
+    (lambda x: x["systems"].reverse(), "above"),
+])
+def test_bad_claude_runs_are_refused(change, says):
+    d = raw("workday-3")
+    change(d["claude_at_highest_level"])
+    with pytest.raises(ValueError, match=says):
+        evals.workday(d, evals_content.STUDIES["workday-3"])
