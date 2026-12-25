@@ -250,11 +250,13 @@ def test_the_top_p_of_the_deepseek_checkpoints_is_stated_as_it_ran(built):
     v = built["studies"]["workday-3"]
     assert "except for the two DeepSeek checkpoints" in v["setup"][0] and "fixes it at 1.0" in v["setup"][0]
     said = {"workday-3": "except for the two DeepSeek checkpoints", "workday-100": "ran on our own GPUs with temperature 0.7, top-p 1.0",
-            "scheduling": "Top-p was 1.0 for the two DeepSeek checkpoints", "wording": "top-p 1.0 for DeepSeek V4.1 Flash 1214 and 0.95 for the others"}
+            "scheduling": "Top-p was 1.0 for the two DeepSeek checkpoints", "wording": "top-p 1.0 for DeepSeek V4.1 Flash 1214 and 0.95 for the others",
+            "checkpoint-update": "top-p 1.0 (the server fixes it there)", "clients": "We sent a top-p of 0.95, but the server fixes it at 1.0"}
     for sid, words in said.items():
         v = built["studies"][sid]
         assert words in " ".join(v["setup"]) and v["version"] == v["versions"][0]["version"], sid
         assert any("top-p 1.0, not 0.95" in x["text"] for x in v["versions"]), sid
+    assert "Hydra 1 Flash overnight from 18 to 19 December" in " ".join(built["studies"]["scheduling"]["setup"])
 
 
 # ---------------------------------------------------------------- bad data

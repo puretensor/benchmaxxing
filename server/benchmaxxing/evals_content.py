@@ -64,7 +64,8 @@ STATISTICS = {
 KINDS = {"replay": "Dispatch", "book": "Exchange", "ledger": "Ledger", "buffer": "Storage", "patches": "Edits", "quorum": "Cluster", "mandate": "Approvals", "rota": "Rota"}
 CATEGORIES = {"engineering": "Engineering", "evidence": "Evidence", "mail": "Mail", "planning": "Planning"}
 
-SETTINGS = "temperature 0.7, top-p 0.95, seed 2718 and a context of 1,048,576 tokens"
+SETTINGS = "temperature 0.7, top-p 1.0 (the server fixes it there), seed 2718 and a context of 1,048,576 tokens"
+SETTINGS_CLIENTS = "temperature 0.7, top-p 1.0, seed 2718 and a context of 1,048,576 tokens. We sent a top-p of 0.95, but the server fixes it at 1.0"
 
 
 def local(software, weights="", note=""):
@@ -275,7 +276,7 @@ STUDIES = {
                      {"version": "1.0", "date": "2026-12-23", "text": "First publication, with six systems."}]},
     "scheduling": {
         "name": "Scheduling & Optimisation", "title": "Scheduling & Optimisation \u00b7 Model evaluations \u00b7 Benchmaxxing", "title_short": "Scheduling & Optimisation: {n_systems_w} systems on {n_tasks} programming tasks",
-        "kind": "main", "date": "2026-12-19", "version": "1.1",
+        "kind": "main", "date": "2026-12-19", "version": "1.2",
         "question": "Can a model write a program that plans builds and restores correctly while capacity keeps changing?",
         "description": "{n_systems_W} systems on {n_tasks} scheduling tasks, each program checked on {program_checks} hidden inputs, with checks passed and how programs failed.",
         "finding": "{top_name} solved {top_k} of {n_tasks} tasks and {second_name} solved {second_k}. The test cannot separate those two, and both are ahead of the other two systems.",
@@ -307,7 +308,7 @@ STUDIES = {
                            "The limits tighten by level. Level 1 sets a minimum score on every branch. Levels 4 and 5 add a storage budget shared by the whole plan and score the worst case first. "
                            "Level 6 adds revisions to the plan and decisions made on partial information. There are six groups of six related tasks: 24 tasks were planned from the start, and the 12 at level 6 were added as a harder second stage.",
                   "items": []},
-        "conditions": ["All four systems ran on our own GPUs, the two DeepSeek checkpoints on 18 December 2026 and the other two on 19 December, with one submission per task, high reasoning, no tools and no limit on output length, "
+        "conditions": ["All four systems ran on our own GPUs: the two DeepSeek checkpoints on 18 December 2026, Hydra 1 Flash overnight from 18 to 19 December, and Muse Glimmer on 19 December, with one submission per task, high reasoning, no tools and no limit on output length, "
                        "with temperature 0.7, seed 2718 and a context of 1,048,576 tokens. Top-p was 1.0 for the two DeepSeek checkpoints, because their server fixes it there, and 0.95 for the other two. No system has been tested here through a vendor's client."],
         "grading": ["Each program ran in an isolated Python 3.12 sandbox on 24 inputs the model never saw, with 20 seconds for all of them. A task counts only if all 24 results are right. "
                     "Two solvers, written separately, agreed on every expected result."],
@@ -320,11 +321,12 @@ STUDIES = {
                    "Each system tried each task once, with one seed.",
                    "The systems ran on different engines. Hydra 1 Flash used speculative decoding throughout and Muse Glimmer 1.5 30B BF16 did not."],
         "toc": STANDARD_TOC, "run_rows": SCHEDULING_RUNS,
-        "versions": [{"version": "1.1", "date": "2026-12-24", "text": "Corrected the settings: the two DeepSeek checkpoints ran at top-p 1.0, not 0.95 as this page said. No answer or score changed."},
+        "versions": [{"version": "1.2", "date": "2026-12-25", "text": "Corrected the run dates: Hydra 1 Flash ran overnight from 18 to 19 December, not only on 19 December. No answer or score changed."},
+                     {"version": "1.1", "date": "2026-12-24", "text": "Corrected the settings: the two DeepSeek checkpoints ran at top-p 1.0, not 0.95 as this page said. No answer or score changed."},
                      {"version": "1.0", "date": "2026-12-19", "text": "Four systems on 36 tasks."}]},
     "checkpoint-update": {
         "name": "DeepSeek 1017 to 1214", "title": "DeepSeek 1017 to 1214 \u00b7 Model evaluations \u00b7 Benchmaxxing", "title_short": "Checkpoint update: two DeepSeek checkpoints on the same engine",
-        "kind": "supporting", "date": "2026-12-19", "version": "1.0",
+        "kind": "supporting", "date": "2026-12-19", "version": "1.1",
         "question": "Did the December checkpoint of DeepSeek V4.1 Flash get better at this kind of work?",
         "description": "Two DeepSeek V4.1 Flash checkpoints on {n_tasks} tasks: what the newer one gained and lost, on kept and new tasks.",
         "finding": "The newer checkpoint solved {k_b} of {n_tasks} tasks against {k_a}, but on newly written tasks alone the gain is too small to be sure of.",
@@ -356,10 +358,11 @@ STUDIES = {
                    "The new tasks come in related pairs, which makes the p values look slightly more certain than they are.",
                    "The published data does not say which category each task belongs to, so the by-category figures are totals only."],
         "toc": STANDARD_TOC, "run_rows": CHECKPOINT_RUNS,
-        "versions": [{"version": "1.0", "date": "2026-12-19", "text": "First publication."}]},
+        "versions": [{"version": "1.1", "date": "2026-12-25", "text": "Corrected the settings: both checkpoints ran at top-p 1.0, not 0.95 as this page said. No answer or score changed."},
+                     {"version": "1.0", "date": "2026-12-19", "text": "First publication."}]},
     "clients": {
         "name": "One model, five clients", "title": "One model, five clients \u00b7 Model evaluations \u00b7 Benchmaxxing", "title_short": "One model, {n_clients_w} clients: the same DeepSeek checkpoints on {n_tasks} tasks",
-        "kind": "supporting", "date": "2026-12-19", "version": "1.0", "baseline": "runner", "tools_category": "engineering",
+        "kind": "supporting", "date": "2026-12-19", "version": "1.1", "baseline": "runner", "tools_category": "engineering",
         "question": "How much does the software around a model change what it gets done?",
         "description": "The same DeepSeek checkpoints on {n_tasks} tasks through {n_clients_w} clients: scores, gains and losses against our own runner, and unusable answers.",
         "finding": "On {n_tasks} tasks picked to show differences, the same DeepSeek checkpoint solved between {k_codex[1]} and {k_claude[1]} depending on the client it ran in.",
@@ -381,7 +384,7 @@ STUDIES = {
         "tasks": {"intro": "{n_tasks} tasks from the checkpoint study, picked on purpose: tasks the two checkpoints disagreed on, errors that repeated and tasks that ran out of context, plus some both solved. "
                            "The {n_tools} engineering tasks came with an isolated shell. The {cat_n[evidence]} evidence and {cat_n[mail]} mail tasks had no tools.", "items": []},
         "conditions": ["We ran both DeepSeek checkpoints in {n_other_w} clients, with inference on our own GPUs. The versions were DeepSeek Harness 0.3.0-rc.3, Claude Code 2.1.352, Codex CLI 0.178.0 and hal-omp 19.7.1, "
-                       "which is our own coding client. Answers for our own runner, which sends the request with nothing added, were reused from the checkpoint study and used " + SETTINGS + "."],
+                       "which is our own coding client. Answers for our own runner, which sends the request with nothing added, were reused from the checkpoint study and used " + SETTINGS_CLIENTS + "."],
         "grading": ["A task is solved when every check passes. An answer that is only tool-call markup, with no answer in it, counts as unusable and not solved."],
         "methods": [],
         "statistics": ["wilson", "change"],
@@ -389,7 +392,8 @@ STUDIES = {
                    "Our own runner's answers came first and helped decide which tasks were picked, which counts against it in this comparison.",
                    "The clients differ in instructions, protocol and how they handle long context. We cannot say which of these caused a given result."],
         "toc": STANDARD_TOC, "run_rows": CLIENT_RUNS,
-        "versions": [{"version": "1.0", "date": "2026-12-19", "text": "First publication."}]},
+        "versions": [{"version": "1.1", "date": "2026-12-25", "text": "Corrected the settings: the reused answers of our own runner ran at top-p 1.0, not 0.95 as this page said. No answer or score changed."},
+                     {"version": "1.0", "date": "2026-12-19", "text": "First publication."}]},
     "wording": {
         "name": "Wording and second tries", "title": "Wording and second tries \u00b7 Model evaluations \u00b7 Benchmaxxing", "title_short": "Wording and second tries: {n_tasks} engineering tasks under {n_conditions_w} conditions",
         "kind": "supporting", "date": "2026-12-19", "version": "1.1", "baseline": "base",
