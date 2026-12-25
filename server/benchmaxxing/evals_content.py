@@ -26,6 +26,7 @@ INDEX = {
         {"term": "Difficulty band", "text": "The groups of related tasks, sorted into three bands by how many attempts succeeded. The bands come from the same results they describe, so treat them as a description, not a finding."},
     ],
     "versions": [
+        {"date": "2026-12-25", "text": "Scheduling: run dates of Hydra 1 Flash corrected."},
         {"date": "2026-12-25", "text": "Settings corrected on DeepSeek 1017 to 1214 and One model, five clients: top-p was 1.0, and temperature 0.2 or 1.0. No score changed."},
         {"date": "2026-12-24", "text": "Workday 3: DeepSeek V4.1 Flash 1017, Qwen4-35B-A3B MXFP8 and Muse Glimmer 1.5 30B BF16 updated."},
         {"date": "2026-12-24", "text": "Workday 3: DeepSeek V4.1 Flash 1214 updated."},
@@ -274,7 +275,7 @@ STUDIES = {
                      {"version": "1.0", "date": "2026-12-23", "text": "First publication, with six systems."}]},
     "scheduling": {
         "name": "Scheduling & Optimisation", "title": "Scheduling & Optimisation \u00b7 Model evaluations \u00b7 Benchmaxxing", "title_short": "Scheduling & Optimisation: {n_systems_w} systems on {n_tasks} programming tasks",
-        "kind": "main", "date": "2026-12-19", "version": "1.1",
+        "kind": "main", "date": "2026-12-19", "version": "1.2",
         "question": "Can a model write a program that plans builds and restores correctly while capacity keeps changing?",
         "description": "{n_systems_W} systems on {n_tasks} scheduling tasks, each program checked on {program_checks} hidden inputs, with checks passed and how programs failed.",
         "finding": "{top_name} solved {top_k} of {n_tasks} tasks and {second_name} solved {second_k}. The test cannot separate those two, and both are ahead of the other two systems.",
@@ -306,7 +307,7 @@ STUDIES = {
                            "The limits tighten by level. Level 1 sets a minimum score on every branch. Levels 4 and 5 add a storage budget shared by the whole plan and score the worst case first. "
                            "Level 6 adds revisions to the plan and decisions made on partial information. There are six groups of six related tasks: 24 tasks were planned from the start, and the 12 at level 6 were added as a harder second stage.",
                   "items": []},
-        "conditions": ["All four systems ran on our own GPUs, the two DeepSeek checkpoints on 18 December 2026 and the other two on 19 December, with one submission per task, high reasoning, no tools and no limit on output length, "
+        "conditions": ["All four systems ran on our own GPUs: the two DeepSeek checkpoints on 18 December 2026, Hydra 1 Flash overnight from 18 to 19 December, and Muse Glimmer 1.5 30B BF16 on 19 December, with one submission per task, high reasoning, no tools and no limit on output length, "
                        "with temperature 0.7, seed 2718 and a context of 1,048,576 tokens. Top-p was 1.0 for the two DeepSeek checkpoints, because their server fixes it there, and 0.95 for the other two. No system has been tested here through a vendor's client."],
         "grading": ["Each program ran in an isolated Python 3.12 sandbox on 24 inputs the model never saw, with 20 seconds for all of them. A task counts only if all 24 results are right. "
                     "Two solvers, written separately, agreed on every expected result."],
@@ -319,7 +320,8 @@ STUDIES = {
                    "Each system tried each task once, with one seed.",
                    "The systems ran on different engines. Hydra 1 Flash used speculative decoding throughout and Muse Glimmer 1.5 30B BF16 did not."],
         "toc": STANDARD_TOC, "run_rows": SCHEDULING_RUNS,
-        "versions": [{"version": "1.1", "date": "2026-12-24", "text": "Corrected the settings: the two DeepSeek checkpoints ran at top-p 1.0, not 0.95 as this page said. No answer or score changed."},
+        "versions": [{"version": "1.2", "date": "2026-12-25", "text": "Corrected the run dates: Hydra 1 Flash ran overnight from 18 to 19 December, not only on 19 December. No answer or score changed."},
+                     {"version": "1.1", "date": "2026-12-24", "text": "Corrected the settings: the two DeepSeek checkpoints ran at top-p 1.0, not 0.95 as this page said. No answer or score changed."},
                      {"version": "1.0", "date": "2026-12-19", "text": "Four systems on 36 tasks."}]},
     "checkpoint-update": {
         "name": "DeepSeek 1017 to 1214", "title": "DeepSeek 1017 to 1214 \u00b7 Model evaluations \u00b7 Benchmaxxing", "title_short": "Checkpoint update: two DeepSeek checkpoints on the same engine",
