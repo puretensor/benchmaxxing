@@ -257,6 +257,11 @@ def test_the_top_p_of_the_deepseek_checkpoints_is_stated_as_it_ran(built):
         assert any("top-p 1.0, not 0.95" in x["text"] for x in v["versions"]), sid
 
 
+def test_the_run_dates_of_scheduling_are_stated_as_they_ran(built):
+    v = built["studies"]["scheduling"]
+    assert "Hydra 1 Flash overnight from 18 to 19 December" in " ".join(v["setup"]) and v["version"] == v["versions"][0]["version"] == "1.2"
+
+
 def test_the_settings_of_the_first_runner_are_stated_as_they_ran(built):
     """It sent temperature 0.2 for a direct answer and 1.0 with a shell, never 0.7, and the server fixed top-p at 1.0."""
     for sid in ("checkpoint-update", "clients"):
