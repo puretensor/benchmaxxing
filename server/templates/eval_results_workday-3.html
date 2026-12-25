@@ -34,3 +34,15 @@
 {% call tablefig(study, 'tab-2') %}
   {{ bands(study, 'tab-2-t') }}
 {% endcall %}
+
+{% if study.claude %}{% call tablefig(study, 'tab-3') %}
+<div class="table-wrap">
+<table class="ev-tbl stackable" aria-labelledby="tab-3-t">
+  <thead><tr><th scope="col">Model</th><th scope="col">Thinking level</th><th scope="col" class="num">Solved without tools</th><th scope="col" class="num">Solved with Python</th><th scope="col" class="num">Cut off without tools</th><th scope="col" class="num">Cut off with Python</th><th scope="col" class="num">Token limit per reply</th></tr></thead>
+  <tbody>{% for r in study.claude.rows %}
+    <tr><th scope="row" data-l="Model">{{ r.name }}</th><td data-l="Thinking level">{{ r.level }}</td><td class="num" data-l="Solved without tools"><b>{{ r.plain_k }}</b></td><td class="num" data-l="Solved with Python"><b>{{ r.python_k }}</b></td>
+      <td class="num" data-l="Cut off without tools">{{ r.plain_cut }}</td><td class="num" data-l="Cut off with Python">{{ r.python_cut }}</td><td class="num" data-l="Token limit per reply">{{ r.limit_text }}</td></tr>{% endfor %}
+  </tbody>
+</table>
+</div>
+{% endcall %}{% endif %}

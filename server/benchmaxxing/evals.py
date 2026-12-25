@@ -317,12 +317,36 @@ def workday(d, c):
                  cat_hi={c["id"]: max(r["by_category"][j]["k"] for r in sysv) for j, c in enumerate(categories)})
     w = max(categories, key=lambda c: (facts["cat_hi"][c["id"]] - facts["cat_lo"][c["id"]]) / c["tasks"])          # the category in which the shares solved lie furthest apart
     facts.update(widest=w["name"], widest_lo=facts["cat_lo"][w["id"]], widest_hi=facts["cat_hi"][w["id"]], widest_n=w["tasks"])
-    return {"systems": sysv, "categories": categories, "ceiling": {"tasks": T, "systems": perfect}, "matrix": matrix, "pairwise": pw,
+    side = claude_runs(st, d, T)
+    if side:
+        facts.update(claude={r["id"]: {"plain": r["plain_k"], "python": r["python_k"]} for r in side["rows"]}, n_claude=len(side["rows"]))
+    return {"claude": side, "systems": sysv, "categories": categories, "ceiling": {"tasks": T, "systems": perfect}, "matrix": matrix, "pairwise": pw,
             "difficulty": dif, "levels": lv, "codes": [{"code": k, "state": STATES[k], "text": v} for k, v in codes.items()],
             "groups": {"count": len(gkeys), "size": gsize[0] if len(set(gsize)) == 1 else None},
             "run_rows": run_rows(st, systems, c, levels), "facts": facts, "attempts": N * T,
             "max_line": C.MAX_LINE if levels and all(levels[s["id"]][1] for s in systems if s["run"] == "local") else None,
-            "updated": max(s["added"] for s in systems)}
+            "updated": max([s["added"] for s in systems] + ([side["added"]] if side else []))}
+
+
+def claude_runs(st, d, n):
+    """A side run of Workday 3: Claude models at their highest thinking level, told their token limit, without tools and with Python.
+    The published rows were not told a limit, so none of this enters a score, a rank, an interval or a test."""
+    x = d.get("claude_at_highest_level")
+    if not x:
+        return None
+    need(st, is_date(x["added"]) and is_date(x["run"]), "claude_at_highest_level: added and run must be dates")
+    unique(st, "claude_at_highest_level", x["systems"])
+    rows = []
+    for s in x["systems"]:
+        need(st, s["thinking_level"] in C.CLAUDE_LEVELS, f'{s["name"]}: unknown thinking level {s["thinking_level"]!r}')
+        need(st, type(s["token_limit"]) is int and s["token_limit"] > 0, f'{s["name"]}: token_limit must be a number of tokens')
+        for k in ("no_tools", "python"):
+            check_string(st, f'{s["name"]}, {k}', s[k], n, "".join(x["codes"]))
+        rows.append({"id": s["id"], "name": s["name"], "level": C.CLAUDE_LEVELS[s["thinking_level"]], "n": n, "limit_text": f'{s["token_limit"]:,}',
+                     "plain_k": s["no_tools"].count("1"), "plain_cut": s["no_tools"].count("M"), "python_k": s["python"].count("1"), "python_cut": s["python"].count("M")})
+    for a, b in zip(rows, rows[1:]):
+        need(st, a["plain_k"] >= b["plain_k"], f'claude_at_highest_level: list {b["name"]} above {a["name"]}')
+    return {"added": x["added"], "rows": rows}
 
 
 def workday_100(d, c):

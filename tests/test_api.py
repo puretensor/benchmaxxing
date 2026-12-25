@@ -499,7 +499,7 @@ def test_snapshot_follows_outside_writes(client, ctx):
 
 def test_health(client):
     r = client.get("/api/health")
-    assert r.status_code == 200 and r.json()["ok"] is True and r.json()["version"] == "2.3.5"
+    assert r.status_code == 200 and r.json()["ok"] is True and r.json()["version"] == "2.4.0"
     assert r.headers["cache-control"] == "no-store"
 
 
