@@ -257,6 +257,16 @@ def test_the_top_p_of_the_deepseek_checkpoints_is_stated_as_it_ran(built):
         assert any("top-p 1.0, not 0.95" in x["text"] for x in v["versions"]), sid
 
 
+def test_the_settings_of_the_first_runner_are_stated_as_they_ran(built):
+    """It sent temperature 0.2 for a direct answer and 1.0 with a shell, never 0.7, and the server fixed top-p at 1.0."""
+    for sid in ("checkpoint-update", "clients"):
+        v = built["studies"][sid]
+        setup = " ".join(v["setup"])
+        assert "top-p 1.0" in setup and "0.2 for" in setup and "emperature" in setup and "1.0 for tasks" in setup, sid
+        assert "0.95" not in setup and "0.7" not in setup, sid
+        assert v["version"] == v["versions"][0]["version"] and "not at 0.95 and 0.7" in v["versions"][0]["text"], sid
+
+
 # ---------------------------------------------------------------- bad data
 def write(tmp_path, study, edit):
     for p in DATA.glob("*.json"):
