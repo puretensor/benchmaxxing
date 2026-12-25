@@ -26,6 +26,7 @@ INDEX = {
         {"term": "Difficulty band", "text": "The groups of related tasks, sorted into three bands by how many attempts succeeded. The bands come from the same results they describe, so treat them as a description, not a finding."},
     ],
     "versions": [
+        {"date": "2026-12-25", "text": "Settings corrected on DeepSeek 1017 to 1214 and One model, five clients: top-p was 1.0, and temperature 0.2 or 1.0. No score changed."},
         {"date": "2026-12-24", "text": "Workday 3: DeepSeek V4.1 Flash 1017, Qwen4-35B-A3B MXFP8 and Muse Glimmer 1.5 30B BF16 updated."},
         {"date": "2026-12-24", "text": "Workday 3: DeepSeek V4.1 Flash 1214 updated."},
         {"date": "2026-12-24", "text": "Workday 3: GLM-5.4 added in our own 3-bit build, run at Max. DeepSeek V4.1 Flash 1214 updated."},
@@ -63,8 +64,6 @@ STATISTICS = {
 
 KINDS = {"replay": "Dispatch", "book": "Exchange", "ledger": "Ledger", "buffer": "Storage", "patches": "Edits", "quorum": "Cluster", "mandate": "Approvals", "rota": "Rota"}
 CATEGORIES = {"engineering": "Engineering", "evidence": "Evidence", "mail": "Mail", "planning": "Planning"}
-
-SETTINGS = "temperature 0.7, top-p 0.95, seed 2718 and a context of 1,048,576 tokens"
 
 
 def local(software, weights="", note=""):
@@ -324,7 +323,7 @@ STUDIES = {
                      {"version": "1.0", "date": "2026-12-19", "text": "Four systems on 36 tasks."}]},
     "checkpoint-update": {
         "name": "DeepSeek 1017 to 1214", "title": "DeepSeek 1017 to 1214 \u00b7 Model evaluations \u00b7 Benchmaxxing", "title_short": "Checkpoint update: two DeepSeek checkpoints on the same engine",
-        "kind": "supporting", "date": "2026-12-19", "version": "1.0",
+        "kind": "supporting", "date": "2026-12-19", "version": "1.1",
         "question": "Did the December checkpoint of DeepSeek V4.1 Flash get better at this kind of work?",
         "description": "Two DeepSeek V4.1 Flash checkpoints on {n_tasks} tasks: what the newer one gained and lost, on kept and new tasks.",
         "finding": "The newer checkpoint solved {k_b} of {n_tasks} tasks against {k_a}, but on newly written tasks alone the gain is too small to be sure of.",
@@ -347,7 +346,7 @@ STUDIES = {
                         "Counts only, with no interval or test: a category holds {cat_n[engineering]} to {cat_n[evidence]} tasks, too few for either."}],
         "tasks": {"intro": "We kept {retained_n} tasks from an earlier set and wrote {fresh_n} new ones, two for each of {levels} levels: {cat_n[engineering]} engineering, {cat_n[evidence]} evidence and {cat_n[mail]} mail. "
                            "A further {placement_n} placement tasks, run directly and with tools, are in the data file and count towards no score here: the older checkpoint solved {placement_a} and the newer {placement_b}.", "items": []},
-        "conditions": ["Both checkpoints ran on the same engine with the same settings, one submission per task: high reasoning, " + SETTINGS + ". "
+        "conditions": ["Both checkpoints ran on the same engine with the same settings, one submission per task: high reasoning, seed 2718, top-p 1.0 and a context of 1,048,576 tokens. The temperature was 1.0 for tasks done with a shell and 0.2 for tasks answered directly. "
                        "Comparisons are task by task, so each checkpoint is measured against the other on identical work."],
         "grading": ["A task is solved when every check passes. Running out of context counts as not solved."],
         "methods": [],
@@ -356,10 +355,11 @@ STUDIES = {
                    "The new tasks come in related pairs, which makes the p values look slightly more certain than they are.",
                    "The published data does not say which category each task belongs to, so the by-category figures are totals only."],
         "toc": STANDARD_TOC, "run_rows": CHECKPOINT_RUNS,
-        "versions": [{"version": "1.0", "date": "2026-12-19", "text": "First publication."}]},
+        "versions": [{"version": "1.1", "date": "2026-12-25", "text": "Corrected the settings: both checkpoints ran at top-p 1.0 and at temperature 0.2 or 1.0, not at 0.95 and 0.7 as this page said. No answer or score changed."},
+                     {"version": "1.0", "date": "2026-12-19", "text": "First publication."}]},
     "clients": {
         "name": "One model, five clients", "title": "One model, five clients \u00b7 Model evaluations \u00b7 Benchmaxxing", "title_short": "One model, {n_clients_w} clients: the same DeepSeek checkpoints on {n_tasks} tasks",
-        "kind": "supporting", "date": "2026-12-19", "version": "1.0", "baseline": "runner", "tools_category": "engineering",
+        "kind": "supporting", "date": "2026-12-19", "version": "1.1", "baseline": "runner", "tools_category": "engineering",
         "question": "How much does the software around a model change what it gets done?",
         "description": "The same DeepSeek checkpoints on {n_tasks} tasks through {n_clients_w} clients: scores, gains and losses against our own runner, and unusable answers.",
         "finding": "On {n_tasks} tasks picked to show differences, the same DeepSeek checkpoint solved between {k_codex[1]} and {k_claude[1]} depending on the client it ran in.",
@@ -381,7 +381,7 @@ STUDIES = {
         "tasks": {"intro": "{n_tasks} tasks from the checkpoint study, picked on purpose: tasks the two checkpoints disagreed on, errors that repeated and tasks that ran out of context, plus some both solved. "
                            "The {n_tools} engineering tasks came with an isolated shell. The {cat_n[evidence]} evidence and {cat_n[mail]} mail tasks had no tools.", "items": []},
         "conditions": ["We ran both DeepSeek checkpoints in {n_other_w} clients, with inference on our own GPUs. The versions were DeepSeek Harness 0.3.0-rc.3, Claude Code 2.1.352, Codex CLI 0.178.0 and hal-omp 19.7.1, "
-                       "which is our own coding client. Answers for our own runner, which sends the request with nothing added, were reused from the checkpoint study and used " + SETTINGS + "."],
+                       "which is our own coding client. Answers for our own runner were reused from the checkpoint study, with its settings: seed 2718, top-p 1.0, a context of 1,048,576 tokens, and temperature 1.0 for tasks with a shell and 0.2 for the others."],
         "grading": ["A task is solved when every check passes. An answer that is only tool-call markup, with no answer in it, counts as unusable and not solved."],
         "methods": [],
         "statistics": ["wilson", "change"],
@@ -389,7 +389,8 @@ STUDIES = {
                    "Our own runner's answers came first and helped decide which tasks were picked, which counts against it in this comparison.",
                    "The clients differ in instructions, protocol and how they handle long context. We cannot say which of these caused a given result."],
         "toc": STANDARD_TOC, "run_rows": CLIENT_RUNS,
-        "versions": [{"version": "1.0", "date": "2026-12-19", "text": "First publication."}]},
+        "versions": [{"version": "1.1", "date": "2026-12-25", "text": "Corrected the settings: our own runner ran at top-p 1.0 and at temperature 0.2 or 1.0, not at 0.95 and 0.7 as this page said. No answer or score changed."},
+                     {"version": "1.0", "date": "2026-12-19", "text": "First publication."}]},
     "wording": {
         "name": "Wording and second tries", "title": "Wording and second tries \u00b7 Model evaluations \u00b7 Benchmaxxing", "title_short": "Wording and second tries: {n_tasks} engineering tasks under {n_conditions_w} conditions",
         "kind": "supporting", "date": "2026-12-19", "version": "1.1", "baseline": "base",
