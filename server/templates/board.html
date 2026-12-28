@@ -76,7 +76,7 @@
       {% endif %}
       {% if fallback %}<p class="note" id="board-note">No run includes {{ fallback.asked.title|lower if fallback.asked.kind == 'context' else fallback.asked.agents ~ ' agents' }} yet. Showing {{ fallback.shown.title|lower if fallback.shown.kind == 'context' else (fallback.shown.agents ~ ' agent' ~ ('' if fallback.shown.agents == 1 else 's') ~ ' at once') }}.</p>{% endif %}
       {% if unknown_filters %}<p class="note" id="board-note">{% for u in unknown_filters %}No run has {{ {'model': 'the model', 'gpu': 'the GPU', 'engine': 'the engine'}[u.name] }} “{{ u.value }}”, so that filter is not applied.{{ ' ' if not loop.last }}{% endfor %}</p>{% endif %}
-      <p class="lede">Open speed tests of local LLM servers. Each run sends the same coding work to one server at 1, 8, 16, 32 and 64 agents at once, then on long prompts. An agent is one request running alongside the others; a setup is the best run of one model on one server and hardware.</p>
+      <p class="lede">Open speed tests of local LLM servers. Each run sends the same coding work to one server at 1, 8, 16, 32 and 64 agents at once, then on long prompts. Each agent sends one request. By default, the board shows the best run for each combination of submitter, model, quantization, hardware, engine and engine version.</p>
     </div>
 
     {% if not view.empty %}

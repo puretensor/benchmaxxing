@@ -107,7 +107,7 @@ def seed(db, runs):
             c.execute("INSERT INTO runs(id,user_id,created,status,hidden,hf_id,quant,engine,engine_version,hardware,gpu_name,"
                       "gpu_count,meta,checks) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                       (r["id"], u["id"], r.get("created", time.time()), r.get("status", "verified"), r.get("hidden", 0),
-                       r["hf_id"], r.get("quant"), r.get("engine"), "1.0", r.get("hardware", "1x " + r.get("gpu_name", "GPU")),
+                       r["hf_id"], r.get("quant"), r.get("engine"), r.get("engine_version", "1.0"), r.get("hardware", "1x " + r.get("gpu_name", "GPU")),
                        r.get("gpu_name", "GPU"), 1, json.dumps(meta), json.dumps(checks)))
             for s, m in r["scenes"].items():
                 full = {"agents": bmx.SCENES[s]["streams"], "generated": 1000, "prompt_tokens": 100, "wall_s": 10.0,

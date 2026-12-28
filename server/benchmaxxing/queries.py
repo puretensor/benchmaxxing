@@ -114,7 +114,7 @@ class Snapshot:
 
 # ---------------------------------------------------------------- shared small pieces
 def setup_key(run):
-    return (run["handle"], run["hf_id"], run["hardware"], run["engine"], run["quant"])
+    return (run["handle"], run["hf_id"], run["hardware"], run["engine"], run.get("engine_version") or "", run["quant"])
 
 
 def setup_id(run):
@@ -130,15 +130,15 @@ def model_parts(hf_id):
 def run_label(run):
     """One line that names a setup: model, quant, engine, hardware."""
     _, name = model_parts(run["hf_id"])
-    bits = [name, run["quant"], run["engine"]]
+    bits = [name, run["quant"], run["engine"], run.get("engine_version")]
     return " \u00b7 ".join(b for b in bits if b) + " on " + (fmt.hardware(run.get("gpu_count"), run.get("gpu_name"), run.get("hardware"))[0] or "unspecified")
 
 
 def short_labels(runs):
-    """A short name per run for chart labels: the model name, then as many of engine, quant, hardware and submitter as it
+    """A short name per run for chart labels: the model name, then as many of engine, version, quant, hardware and submitter as it
     takes to tell it apart from the other runs in `runs` (the engine first: it is what readers ask about). Returns {run id: label}."""
     def parts(r):
-        return [model_parts(r["hf_id"])[1], r["engine"], r["quant"], fmt.hardware(r.get("gpu_count"), r.get("gpu_name"), r.get("hardware"))[0], r["handle"]]
+        return [model_parts(r["hf_id"])[1], r["engine"], r.get("engine_version"), r["quant"], fmt.hardware(r.get("gpu_count"), r.get("gpu_name"), r.get("hardware"))[0], r["handle"]]
     out = {}
     for r in runs:
         p = parts(r)

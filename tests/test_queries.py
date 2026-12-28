@@ -226,3 +226,21 @@ def test_short_labels_grow_only_as_far_as_needed():
     assert out["a"].startswith("X \u00b7 ") and len(set(out.values())) == 3
     assert queries.short_labels([day("a", 1797000000), r("z", "o/Y", "Q", "e", "h")])["z"] == "Y"
     assert len(set(queries.short_labels([{**day("a1xy", 1797000000)}, {**day("a1xz", 1797000000)}]).values())) == 2
+
+
+def test_best_per_engine_version(ctx):
+    seed(ctx.db, [
+        dict(id=rid, handle="ann", hf_id="o/a", engine="flare", engine_version=version,
+             scenes={"c64": {"agg_tps": speed}})
+        for rid, version, speed in [("old", "main-abc", 900), ("new", "0.8.0", 800), ("retry", "0.8.0", 700)]
+    ])
+    data = ctx.snapshot.get()
+    view = queries.board_view(data, "c64")
+    assert ids(view) == ["old", "new"]
+    assert [r["runs_in_setup"] for r in view["rows"]] == [1, 2]
+    assert len({r["setup"] for r in view["rows"]}) == 2
+    assert all(r["engine_version"] in r["short_label"] for r in view["rows"])
+    assert ids(queries.board_view(data, "c64", best=False)) == ["old", "new", "retry"]
+    with ctx.db.read() as c:
+        assert queries.run_view(data, c, "new", "c64")["setup_best"] is None
+        assert queries.run_view(data, c, "retry", "c64")["setup_best"]["run_id"] == "new"
