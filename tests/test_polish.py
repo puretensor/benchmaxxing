@@ -225,3 +225,16 @@ def test_no_deprecated_macros_or_dead_templates_remain():
         assert name not in m
     for name in ("curve_chart", "sparkline"):
         assert not hasattr(pages, name)
+
+
+def test_speed_key_matches_the_displayed_chart_scale(client, ctx):
+    data = runs()
+    for scene in ("ctx32k", "ctx128k"):
+        data[0]["scenes"][scene] = {"agg_tps": 100.0, "per_agent_tps": 6.25, "ttft_median_s": 2.0}
+    seed(ctx.db, data)
+    for sort in ("ttft", "per_agent_tps", "agg_tps", "efficiency"):
+        for scene in ("c64", "ctx32k", "ctx128k"):
+            page = client.get("/board", params={"sort": sort, "scene": scene}).text
+            assert ('<ol class="bars">' in page) == (scene != "c64")
+            key = page.split('class="speed-key">', 1)[1].split("</div>", 1)[0]
+            assert ("log scale" in key) == (scene == "c64" and sort in ("ttft", "per_agent_tps"))

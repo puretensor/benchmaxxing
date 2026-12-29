@@ -52,12 +52,13 @@
 
   {% set cm = view.chart_metric.key %}
   {% set metrics = {'agg_tps': 'Total throughput', 'per_agent_tps': 'Per agent', 'ttft': 'First token', 'efficiency': 'Energy efficiency'} %}
+  {% set ranking = {'per_agent_tps': 'throughput per agent', 'ttft': 'time to first token'}.get(sk, metrics[sk]|lower) %}
   {% set units = {'agg_tps': 'tokens/s', 'per_agent_tps': 'tokens/s per agent', 'ttft_median_s': 'seconds', 'tok_per_joule': 'tokens/J'} %}
   {% set load = sc.title if sc.kind == 'context' else sc.agents ~ (' agent' if sc.agents == 1 else ' agents') %}
   <header class="speed-head">
     <div>
       <div class="speed-meta"><span>Inference</span><span>{{ site_stats.runs|num }} {{ 'run' if site_stats.runs == 1 else 'runs' }}</span></div>
-      <h1 class="h1" id="answer-h">Speed board{% if has_lead %}<span class="sr">. {{ prefix }}, <b>{{ lead.model_name }}</b> leads on {{ metrics[sk]|lower }}.</span>{% endif %}</h1>
+      <h1 class="h1" id="answer-h">Speed board{% if has_lead %}<span class="sr">. {{ prefix }}, <b>{{ lead.model_name }}</b> leads on {{ ranking }}.</span>{% endif %}</h1>
       <p>Compare inference speed as the number of concurrent requests changes.</p>
     </div>
     <div class="speed-links"><a href="#list-h">View rankings ↓</a><a class="btn" href="/submit">Submit a run</a></div>
@@ -91,7 +92,7 @@
         </label>
       </div>
       <div class="speed-key">
-        <span>{{ units[cm] }}{% if cm in ('ttft_median_s', 'per_agent_tps') %} · log scale{% endif %}</span>
+        <span>{{ units[cm] }}{% if sc.kind == 'agents' and board_chart.linear.domain.y_kind == 'log' %} · log scale{% endif %}</span>
         <span>{{ 'Lower is better' if cm == 'ttft_median_s' else 'Higher is better' }}</span>
       </div>
       {% if sc.kind == 'agents' %}
@@ -162,7 +163,7 @@
       <p class="f-meta"><span class="f-count">{{ view.row_count }} {{ 'setup' if view.row_count == 1 else 'setups' }}{% if not f.best %} (all runs){% endif %}</span>{% if filtered and not view.empty %} <a class="f-clear" href="{{ view.urls.reset }}">Clear filters</a>{% endif %}</p>
     </div>
 
-    <p class="speed-guide">{% if not view.empty %}Ranked by {{ metrics[sk]|lower }}. {{ 'All submitted runs.' if not f.best else 'Best run per setup.' }} Select up to four runs to compare.{% endif %}</p>
+    <p class="speed-guide">{% if not view.empty %}Ranked by {{ ranking }}. {{ 'All submitted runs.' if not f.best else 'Best run per setup.' }} Select up to four runs to compare.{% endif %}</p>
     <form class="filters" method="get" action="{{ path }}" data-filters>
       <input type="hidden" name="scene" value="{{ sc.id }}">
       <label class="field f-q"><span>Search</span><input type="search" name="q" value="{{ f.q }}" maxlength="100" autocomplete="off" placeholder="Model, GPU, engine, submitter"></label>
