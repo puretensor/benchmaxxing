@@ -44,7 +44,7 @@
 
       <section id="metrics" aria-labelledby="metrics-h">
         <h2 id="metrics-h">What each number means</h2>
-        <dl class="def">{% for m in view.metrics %}<div><dt>{{ m.name }}</dt><dd>{{ m.text }}</dd></div>{% endfor %}</dl>
+        <dl class="def">{% for m in view.metrics %}<div{% if m.id == 'itl' %} id="itl"{% endif %}><dt>{{ m.name }}</dt><dd>{{ m.text }}</dd></div>{% endfor %}</dl>
       </section>
 
       <section id="checks" aria-labelledby="checks-h">

@@ -4,7 +4,8 @@ import os
 import sqlite3
 from contextlib import contextmanager
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
+LATENCY_VERSION = 1
 
 # These tables, their names and columns are read by an outside job: never rename or drop, only add.
 BASE_SCHEMA = """
@@ -26,6 +27,13 @@ MIGRATIONS = [
     "CREATE INDEX IF NOT EXISTS runs_hidden_created ON runs(hidden, created);"
     "CREATE INDEX IF NOT EXISTS flags_run ON flags(run_id);"
     "CREATE INDEX IF NOT EXISTS challenges_user ON challenges(user_id);",
+    # 2: derived latency is separate from the original scoring contract
+    """CREATE TABLE IF NOT EXISTS scene_latency(
+        run_id TEXT NOT NULL, scene TEXT NOT NULL,
+        itl_p95_ms REAL NOT NULL CHECK(itl_p95_ms >= 0),
+        itl_p99_ms REAL NOT NULL CHECK(itl_p99_ms >= itl_p95_ms),
+        itl_intervals INTEGER NOT NULL CHECK(itl_intervals > 0),
+        version INTEGER NOT NULL, PRIMARY KEY(run_id, scene));""",
 ]
 
 

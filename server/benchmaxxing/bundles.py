@@ -10,6 +10,7 @@ import zlib
 from pathlib import Path
 
 from . import scoring
+from .db import LATENCY_VERSION, Database
 from .scoring import bmx
 
 
@@ -136,6 +137,23 @@ def build_meta(b, user, now_handle):
     return meta, hw, gname, gcount
 
 
+def _latency_rows(rid, scenes):
+    rows = []
+    for sc in scenes:
+        m = scoring.inter_token_metrics(sc)
+        if m:
+            rows.append((rid, sc["scene"], m["itl_p95_ms"], m["itl_p99_ms"], m["itl_intervals"], LATENCY_VERSION))
+    return rows
+
+
+def _store_latency(c, rows):
+    return c.executemany(
+        "INSERT INTO scene_latency(run_id,scene,itl_p95_ms,itl_p99_ms,itl_intervals,version) VALUES(?,?,?,?,?,?) "
+        "ON CONFLICT(run_id,scene) DO UPDATE SET itl_p95_ms=excluded.itl_p95_ms, itl_p99_ms=excluded.itl_p99_ms, "
+        "itl_intervals=excluded.itl_intervals, version=excluded.version WHERE scene_latency.version < excluded.version",
+        rows).rowcount
+
+
 def ingest(ctx, user, raw):
     """Check and store one submission. Blocking: call from a worker thread. Returns the response dict, or raises
     BundleError (413/400 for a body that is not a bundle, 422 for a bundle that fails the rules)."""
@@ -159,6 +177,7 @@ def ingest(ctx, user, raw):
             if not scoring.finite_metrics(m):
                 raise BundleError(422, body={"error": "rejected", "reasons": ["%s: the numbers do not give finite results" % sc["scene"]]})
             metrics[sc["scene"]] = m
+        latency = _latency_rows(rid, b["scenes"])
     except BundleError:
         raise
     except UnicodeError:
@@ -190,6 +209,7 @@ def ingest(ctx, user, raw):
                 n = sc["scene"]
                 sst = "verified" if all(c_["ok"] for c_ in checks if c_["name"].startswith(n + ":")) else "flagged"
                 c.execute("INSERT INTO scenes VALUES(?,?,?,?)", (rid, n, json.dumps(metrics[n]), sst))
+            _store_latency(c, latency)
             for tmp, final in staged:  # files appear only once the rows exist, and vanish again if the commit fails
                 os.replace(tmp, final)
                 placed.append(final)
@@ -211,6 +231,73 @@ def _undo(staged, placed):
         Path(tmp).unlink(missing_ok=True)
     for p in placed:
         Path(p).unlink(missing_ok=True)
+
+
+def _latency_source(c, rid):
+    return c.execute("SELECT r.hf_id,r.quant,r.engine,r.engine_version,s.scene,s.metrics "
+                     "FROM runs r JOIN scenes s ON s.run_id=r.id WHERE r.id=? ORDER BY s.scene", (rid,)).fetchall()
+
+
+def _archived_latency(settings, rid, source):
+    """Check the original archive against this run before deriving any measurements."""
+    with (settings.bundles_dir / (rid + ".bmx.gz")).open("rb") as f:
+        raw = f.read(settings.max_gz + 1)
+    if len(raw) > settings.max_gz:
+        raise BundleError(413)
+    b = json.loads(gunzip_capped(raw, settings.max_raw))
+    if b["format"] != "bmx/1" or b["suite"] != bmx.SUITE or scoring.shape_problems(b):
+        raise ValueError
+    # Run IDs are assigned after upload. Check the file's identity and timings against its database rows.
+    meta, _, _, _ = build_meta(b, None, None)
+    identity = (meta["model"]["hf_id"], meta["model"]["quant"], meta["engine"]["name"], meta["engine"]["version"])
+    if not source or source[0][:4] != identity:
+        raise ValueError
+    stored = {r["scene"]: json.loads(r["metrics"]) for r in source}
+    if sorted(sc["scene"] for sc in b["scenes"]) != sorted(stored):
+        raise ValueError
+    for sc in b["scenes"]:
+        name = sc["scene"]
+        metrics = scoring.scene_metrics(sc, bmx.SCENES[name])
+        if any(metrics[k] != stored[name][k] for k in ("agents", "generated", "token_timing", "wall_s", "ttft_median_s")):
+            raise ValueError
+    return _latency_rows(rid, b["scenes"])
+
+
+def backfill_latency(settings, ids, dry_run=False, out=print):
+    """Derive client latencies one archive at a time. Never rewrite scores or checks."""
+    db = Database(settings.db_path)
+    if not settings.db_path.is_file():
+        raise FileNotFoundError("no existing benchmark database")
+    if not dry_run:
+        db.migrate()
+    with db.read() as c:
+        runs = c.execute("SELECT id FROM runs" + (" WHERE id IN (%s)" % ",".join("?" * len(ids))
+                         if ids else "") + " ORDER BY id", ids).fetchall()
+    for run in runs:
+        rid = run["id"]
+        if not scoring.valid_id(rid):
+            out("invalid run ID, skipped")
+            continue
+        with db.read() as c:
+            source = _latency_source(c, rid)
+        try:
+            rows = _archived_latency(settings, rid, source)
+        except FileNotFoundError:
+            out(rid, "no stored bundle, skipped")
+            continue
+        except (OSError, BundleError, ValueError, TypeError, LookupError, AttributeError, ArithmeticError, RecursionError):
+            out(rid, "invalid or mismatched archive, skipped")
+            continue
+        summary = "%d/%d scenes eligible" % (len(rows), len(source))
+        if dry_run or not rows:
+            out(rid, summary, "(dry run)" if dry_run else "skipped")
+            continue
+        with db.tx() as c:
+            if _latency_source(c, rid) != source:
+                out(rid, "run changed during calculation, skipped")
+                continue
+            written = _store_latency(c, rows)
+        out(rid, summary, "%d written" % written)
 
 
 def rescore(ctx, ids, dry_run=False, out=print):

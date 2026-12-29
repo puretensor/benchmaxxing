@@ -90,7 +90,7 @@ Open one at https://github.com/puretensor/benchmaxxing/issues
 |---|---|
 | `tool/bmx.py` | The bench tool. One file, needs Python 3.9+ and aiohttp. Also the suite definition the server imports. Frozen: tools in the wild depend on it. |
 | `site/` | Static files: stylesheets, scripts, fonts, images, `suite/`, `bmx.py` (a byte copy of `tool/bmx.py`), `evaluations/` (the data files of the model evaluations). |
-| `server/app.py` | Thin entry point (`app = create_app()`) and the `rescore` command. |
+| `server/app.py` | Thin entry point (`app = create_app()`) and the `rescore` and `latency` commands. |
 | `server/benchmaxxing/` | The server package, see below. |
 | `server/templates/` | Jinja2 templates (autoescape on). One hashed inline snippet applies the theme before first paint; everything else is a file. |
 | `server/requirements.txt` | Pinned runtime (Python 3.12). `requirements-dev.txt` adds the test tools. |
@@ -177,6 +177,32 @@ Pages and `/api/` answers are not immutable; they keep the short `Cache-Control`
 `/bmx.py` and `/suite/` are not versioned. The dev server (`BMX_DEV=1`) does the same as the nginx rules above. After changing the
 link-preview numbers, regenerate the image with `python3 tool/make_og.py --base <running server>`. Re-score stored bundles after a rule change:
 `python app.py rescore [--dry-run] [--all | RUN_ID ...]`.
+
+### Inter-token latency
+
+New submissions record client-observed gaps automatically. To populate the separate
+`scene_latency` table for archived runs, run these commands from `server/` with
+`BMX_DATA` pointing at the existing data directory.
+
+```bash
+python app.py latency --all --dry-run
+python app.py latency --all
+```
+
+The command reads the original bundles one at a time. Repeating it preserves rows at the
+current calculation version. The stored scores and the replay files stay unchanged.
+
+| API | Latency fields |
+| --- | --- |
+| `/api/runs` and `/api/runs/{id}` | Eligible scenes include `itl_p95_ms`, `itl_p99_ms` and `itl_intervals`. |
+| `/api/board?latency=1` | Include the fields without changing the sort. |
+| `/api/board?sort=itl_p95_ms` or `?sort=itl_p99_ms` | Lowest first. Unavailable results follow all measured results. |
+
+We require a timestamp and a server-confirmed single-token advance for every output token
+in every stream. We pool consecutive gaps within streams, including zeros and excluding
+first-token waits. The percentile is the value at one-based rank `ceil(p × N / 100)`
+among the `N` sorted gaps. Timestamps have 0.1 ms resolution. Missing fields indicate
+incomplete timing or no gaps. A measured zero is valid.
 
 ### Tests
 

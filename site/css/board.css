@@ -66,7 +66,7 @@
   .speed-inspect{order:2;display:grid;grid-template-columns:minmax(140px,30%) minmax(0,1fr);gap:15px;align-items:center;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
   html:not(.js) .speed-inspect{display:none}
   .speed-inspect label{display:flex;flex-direction:column;gap:4px;font-size:.8rem;color:var(--ink2);font-weight:590}
-  .speed-inspect select{color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:7px;padding:6px;font:500 .875rem var(--sans);width:100%;text-overflow:ellipsis;cursor:pointer}
+  .speed-inspect select{contain:paint;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:7px;padding:6px;font:500 .875rem var(--sans);width:100%;text-overflow:ellipsis;cursor:pointer}
   .speed-inspect select:hover{border-color:var(--grey)}
   .instr .sc-readout{grid-column:auto;gap:2px 12px;font-size:.81rem;line-height:1.4}
   .speed-tail{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:.88rem;line-height:1.5;color:var(--mute);margin:16px 0}
@@ -99,6 +99,10 @@
   .speed-results [aria-current] .speed-label{color:#5bdec0;font-weight:630}
   .speed-results [aria-current] .speed-value{font-size:clamp(2.35rem,3.6vw,3.3rem);line-height:1.1;letter-spacing:-.045em;font-weight:710}
   .speed-results [aria-current] small{font-size:1.15rem;letter-spacing:0;color:var(--mute);font-weight:500}
+  .speed-results a.latency:not([aria-current]) small{font-size:inherit}
+  .speed-results:has(.latency) a:not([aria-current]){padding-block:9px}
+  .chart-missing{padding:3rem 1rem;text-align:center;color:var(--mute)}
+  .instr .instrument:has(.chart-missing) .at{display:none}
   .speed-results a:hover .speed-label,.speed-by a:hover{color:#5bdec0;text-decoration:underline}
   .speed-by{border-top:1px solid var(--line);padding-top:15px;gap:8px}
   .speed-by a{color:white;font-weight:630;text-decoration-color:var(--mute);flex-shrink:0}

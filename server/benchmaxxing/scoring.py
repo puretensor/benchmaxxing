@@ -76,6 +76,52 @@ def timing_mode(sc):
     return "chunk", paired, total
 
 
+def inter_token_metrics(sc):
+    """Pool gaps between consecutive tokens in each stream of an original bundle.
+
+    Client timestamps have 0.1 ms resolution. Keep simultaneous arrivals, but exclude
+    first-token waits. Rescaled chunk counts and merged replays cannot establish these
+    gaps. Even an exact stream may have multi-token events or an untimed final token.
+    In those cases omit the whole scene so a subset cannot bias the percentiles.
+    """
+    if not isinstance(sc, dict) or sc.get("token_timing") != "exact":
+        return {}
+    streams = sc.get("streams")
+    if not isinstance(streams, (list, tuple)):
+        return {}
+    gaps = []
+    for s in streams:
+        # Exact bundles pre-dating usage_final already have per-event server counts.
+        if not isinstance(s, dict) or s.get("usage_final", True) is not True:
+            return {}
+        events, total = s.get("events"), s.get("completion_tokens")
+        if not isinstance(events, (list, tuple)) or type(total) is not int or total < 1 or len(events) != total:
+            return {}
+        last_time, last_tick = 0, None
+        for count, event in enumerate(events, 1):
+            if not isinstance(event, (list, tuple)) or len(event) != 3:
+                return {}
+            t, text, n = event
+            if type(n) is not int or n != count or not isinstance(text, str) or type(t) not in (float, int) or t < last_time:
+                return {}
+            try:
+                tick = round(float(t) * 10_000)
+            except (ValueError, OverflowError):  # non-finite or outside the clock's range
+                return {}
+            if last_tick is not None:
+                gaps.append(tick - last_tick)
+            last_time, last_tick = t, tick
+    if not gaps:
+        return {}
+    gaps.sort()
+
+    def percentile(p):
+        # Nearest rank, converted from a 1-based rank to a 0-based index.
+        return gaps[(p * len(gaps) - 1) // 100] / 10
+
+    return {"itl_p95_ms": percentile(95), "itl_p99_ms": percentile(99), "itl_intervals": len(gaps)}
+
+
 def cold_allowance(scene, nonce, prompt_tokens):
     """Cached prompt tokens a stream may report and still count as cold: the chat template plus the run tag every
     stream of the scene shares (at most one token per character), or 2% of a long prompt."""

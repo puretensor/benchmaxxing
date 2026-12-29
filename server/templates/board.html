@@ -15,7 +15,7 @@
 {% set lead = view.rows[0] if view.rows else none %}
 {% set sk = view.sort.key %}
 {% set has_lead = lead is not none and lead.rank is not none %}
-{% set sort_metric = {'agg_tps': 'agg_tps', 'per_agent_tps': 'per_agent_tps', 'ttft': 'ttft_median_s', 'efficiency': 'tok_per_joule'} %}
+{% set latency = sk in itl_keys %}
 {% set active_n = (1 if f.q else 0) + (1 if f.model else 0) + (1 if f.gpu else 0) + (1 if f.engine else 0) + (1 if f.verified else 0) + (0 if f.best else 1) + (0 if sk == 'agg_tps' else 1) %}
 {% set filtered = f.q or f.model or f.gpu or f.engine or f.verified or not f.best %}
 
@@ -51,9 +51,9 @@
 <div class="wrap board" id="board" data-morph data-path="{{ path }}" data-scene="{{ sc.id }}" data-best="{{ 1 if f.best else 0 }}">
 
   {% set cm = view.chart_metric.key %}
-  {% set metrics = {'agg_tps': 'Total throughput', 'per_agent_tps': 'Per agent', 'ttft': 'First token', 'efficiency': 'Energy efficiency'} %}
-  {% set ranking = {'per_agent_tps': 'throughput per agent', 'ttft': 'time to first token'}.get(sk, metrics[sk]|lower) %}
-  {% set units = {'agg_tps': 'tokens/s', 'per_agent_tps': 'tokens/s per agent', 'ttft_median_s': 'seconds', 'tok_per_joule': 'tokens/J'} %}
+  {% set metrics = {'agg_tps': 'Total throughput', 'per_agent_tps': 'Per agent', 'ttft': 'First token', 'efficiency': 'Energy efficiency', 'itl_p95_ms': 'Inter-token P95', 'itl_p99_ms': 'Inter-token P99'} %}
+  {% set ranking = {'per_agent_tps': 'throughput per agent', 'ttft': 'time to first token', 'itl_p95_ms': 'P95 inter-token latency', 'itl_p99_ms': 'P99 inter-token latency'}.get(sk, metrics[sk]|lower) %}
+  {% set units = {'agg_tps': 'tokens/s', 'per_agent_tps': 'tokens/s per agent', 'ttft_median_s': 'seconds', 'tok_per_joule': 'tokens/J', 'itl_p95_ms': 'milliseconds', 'itl_p99_ms': 'milliseconds'} %}
   {% set load = sc.title if sc.kind == 'context' else sc.agents ~ (' agent' if sc.agents == 1 else ' agents') %}
   <header class="speed-head">
     <div>
@@ -93,9 +93,10 @@
       </div>
       <div class="speed-key">
         <span>{{ units[cm] }}{% if sc.kind == 'agents' and board_chart.linear.domain.y_kind == 'log' %} · log scale{% endif %}</span>
-        <span>{{ 'Lower is better' if cm == 'ttft_median_s' else 'Higher is better' }}</span>
+        <span>{{ 'Lower is better' if cm == 'ttft_median_s' or cm in itl_keys else 'Higher is better' }}</span>
       </div>
-      {% if sc.kind == 'agents' %}
+      {% set plotted = view.rows|rejectattr('metrics.' ~ cm, 'none')|list if cm in itl_keys else view.rows %}
+      {% if sc.kind == 'agents' and plotted %}
       <div class="speed-inspect" id="speed-inspect">
         <label>Inspect a line
           <select data-curve aria-controls="chart chart-readout">
@@ -108,14 +109,18 @@
       {% endif %}
       {% call ruler(view.scenes, 'ruler') %}
         <div class="chart-area">
-        {% if sc.kind == 'agents' %}
+        {% if not plotted %}
+          <p class="chart-missing">No complete token timings at this load. <a href="/method#itl">How latency is measured</a></p>
+        {% elif sc.kind == 'agents' %}
           {{ scale_chart(board_chart, 'chart', top=labelled, at=at_agents, x_labels=true) }}
         {% else %}
-          {{ bar_list(view.rows, cm) }}
+          {{ bar_list(plotted, cm) }}
         {% endif %}
         </div>
       {% endcall %}
-      <p class="sc-cap">{% if sc.kind == 'agents' %}Concurrent agents<span class="speed-gaps"> · Gaps indicate missing results.{% if view.rows|length > labelled %} The top {{ labelled }} are named.{% endif %}</span>
+      <p class="sc-cap">{% if cm in itl_keys %}
+        {{ plotted|length }} of {{ view.rows|length }} with complete timing at this load. <a href="/method#itl">How to read P95 and P99</a>
+        {% elif sc.kind == 'agents' %}Concurrent agents<span class="speed-gaps"> · Gaps indicate missing results.{% if view.rows|length > labelled %} The top {{ labelled }} are named.{% endif %}</span>
         {% else %}{{ sc.title }} · {{ [view.rows|length, 10]|min }} of {{ view.row_count }} shown{% endif %}</p>
     </section>
 
@@ -135,10 +140,11 @@
       {% set t = m.ttft_median_s %}
       <nav class="speed-results" aria-label="Rank by a metric">
         {% for key in metrics %}
-          <a class="{{ 'reading' if key != 'efficiency' else 'energy' }}" href="{{ burl(sort=key) }}" data-metric="{{ key }}"{% if key == sk %} aria-current="true"{% endif %}>
+          <a class="{{ 'latency' if key in itl_keys else 'energy' if key == 'efficiency' else 'reading' }}" href="{{ burl(sort=key) }}" data-metric="{{ key }}"{% if key == sk %} aria-current="true"{% endif %}>
             <span class="speed-label">{{ metrics[key] }}</span>
             <span class="speed-value">
               {% if key == 'ttft' %}{{ ttft(t) }}
+              {% elif key in itl_keys %}{% if m[key] is not none %}{{ m[key]|num(1) }} <small>ms</small>{% else %}N/A{% endif %}
               {% elif key == 'efficiency' %}{{ (m.tok_per_joule|num(2) ~ ' tok/J') if m.tok_per_joule is not none else 'N/A' }}
               {% else %}{{ tps(m[key]) }}{% if m[key] is not none %} <small>tok/s</small>{% endif %}{% endif %}
             </span>
@@ -150,7 +156,7 @@
       {% endif %}
       <div class="speed-by"><span>{{ lead.handle }}</span><a href="{{ lead.url }}">Open run →</a></div>
       {% else %}
-      <p>No {{ metrics[sk]|lower }} data for {{ load }}.</p>
+      <p>No {{ ranking }} data for {{ load }}.</p>
       <a class="act" href="{{ burl(sort='agg_tps') }}">Rank by total throughput</a>
       {% endif %}
     </section>
@@ -163,7 +169,7 @@
       <p class="f-meta"><span class="f-count">{{ view.row_count }} {{ 'setup' if view.row_count == 1 else 'setups' }}{% if not f.best %} (all runs){% endif %}</span>{% if filtered and not view.empty %} <a class="f-clear" href="{{ view.urls.reset }}">Clear filters</a>{% endif %}</p>
     </div>
 
-    <p class="speed-guide">{% if not view.empty %}Ranked by {{ ranking }}. {{ 'All submitted runs.' if not f.best else 'Best run per setup.' }} Select up to four runs to compare.{% endif %}</p>
+    <p class="speed-guide">{% if not view.empty %}Ranked by {{ ranking }}. {% if latency %}Lower is better. <a href="/method#itl">Why some runs have no rank</a>. {% endif %}{{ 'All submitted runs.' if not f.best else 'Best run per setup.' }} Select up to four runs to compare.{% endif %}</p>
     <form class="filters" method="get" action="{{ path }}" data-filters>
       <input type="hidden" name="scene" value="{{ sc.id }}">
       <label class="field f-q"><span>Search</span><input type="search" name="q" value="{{ f.q }}" maxlength="100" autocomplete="off" placeholder="Model, GPU, engine, submitter"></label>
@@ -197,8 +203,10 @@
         <tr>
           <th class="c-rank" scope="col"><span class="sr">Rank</span></th>
           <th class="c-setup" scope="col">Setup</th>
-          {% for key, label, unit in (('agg_tps', 'Total', 'tok/s'), ('per_agent_tps', 'Each agent', 'tok/s'), ('ttft', 'First token', 'median'), ('efficiency', 'Per joule', 'tok/J')) %}
-          <th class="num c-m{{ ' c-eff' if key == 'efficiency' }}{{ ' is-sorted' if sk == key }}" scope="col"{% if sk == key %} aria-sort="{{ 'ascending' if key == 'ttft' else 'descending' }}"{% endif %}><a href="{{ burl(sort=key) }}">{{ label }}{% if sk == key %}<span aria-hidden="true" class="arr"> {{ '↑' if key == 'ttft' else '↓' }}</span>{% endif %}<span class="u">{{ unit }}</span></a></th>
+          {% set fields = [('agg_tps', 'Total', 'tok/s'), ('itl_p95_ms', 'P95', 'ms'), ('itl_p99_ms', 'P99', 'ms')] if latency else
+                          [('agg_tps', 'Total', 'tok/s'), ('per_agent_tps', 'Each agent', 'tok/s'), ('ttft', 'First token', 'median'), ('efficiency', 'Per joule', 'tok/J')] %}
+          {% for key, label, unit in fields %}
+          <th class="num c-m{{ ' c-eff' if key == 'efficiency' }}{{ ' is-sorted' if sk == key }}" scope="col"{% if sk == key %} aria-sort="{{ 'ascending' if key == 'ttft' or key in itl_keys else 'descending' }}"{% endif %}><a href="{{ burl(sort=key) }}">{{ label }}{% if sk == key %}<span aria-hidden="true" class="arr"> {{ '↑' if key == 'ttft' or key in itl_keys else '↓' }}</span>{% endif %}<span class="u">{{ unit }}</span></a></th>
           {% endfor %}
           <th class="c-loads" scope="col"><span class="lh-t">Rank at each load</span><span class="lh" aria-hidden="true">{% for s in view.scenes %}<span>{{ scene_short[s.id].replace(' x', ' ×') if s.kind == 'agents' else ('32K' if s.id == 'ctx32k' else '125K') }}</span>{% endfor %}</span></th>
           <th class="c-pick" scope="col">Compare</th>
@@ -217,12 +225,20 @@
             <b>{{ tps(mt.agg_tps) if mt.agg_tps is not none else missing('not run' if sc.id not in r.scenes_present else 'not measured') }}</b>
             <i class="sub">{% if mt.agg_tps is not none and best_agg and mt.agg_tps < best_agg %}−{{ ((1 - mt.agg_tps / best_agg) * 100)|round(1) }}%<span class="sr"> behind the best</span>{% else %}&nbsp;{% endif %}</i>
           </td>
+          {% if latency %}
+          {% for key in itl_keys %}
+          <td class="num c-m{{ ' is-sorted' if sk == key }}" data-l="{{ 'P95' if loop.first else 'P99' }} (ms)"><b>{{ mt[key]|num(1) if mt[key] is not none else missing('incomplete token timing') }}</b><i class="sub">&nbsp;</i></td>
+          {% endfor %}
+          {% else %}
           <td class="num c-m{{ ' is-sorted' if sk == 'per_agent_tps' }}" data-l="tok/s per agent"><b>{{ tps(mt.per_agent_tps) if mt.per_agent_tps is not none else missing('not run' if sc.id not in r.scenes_present else 'not measured') }}</b><i class="sub">&nbsp;</i></td>
           <td class="num c-m{{ ' is-sorted' if sk == 'ttft' }}" data-l="First token"><b>{% if mt.ttft_median_s is none %}{{ missing('not run' if sc.id not in r.scenes_present else 'not measured') }}{% else %}{{ ttft(mt.ttft_median_s) }}{% endif %}</b><i class="sub">{% if mt.ttft_p90_s is not none %}90% in {{ ttft(mt.ttft_p90_s) }}{% else %}&nbsp;{% endif %}</i></td>
           <td class="num c-m c-eff{{ ' is-sorted' if sk == 'efficiency' }}" data-l="Tokens/J"><b>{% if mt.tok_per_joule is none %}{{ missing('not measured') }}{% else %}{{ mt.tok_per_joule|num(2) }}{% endif %}</b><i class="sub">&nbsp;</i></td>
+          {% endif %}
           <td class="c-loads"><span class="rks">{% for s in view.scenes %}{% set rk = r.ranks[s.id] %}
             {%- if s.id in r.scenes_present and rk is not none %}<a class="rk{{ ' is-cur' if s.id == sc.id }}" href="{{ burl(scene=s.id) }}" tabindex="-1" title="Rank {{ rk }} at {{ s.title }}"><span class="sr">{{ s.title }}: rank </span>{{ rk }}</a>
-            {%- else %}<span class="rk gap{{ ' is-cur' if s.id == sc.id }}">–<span class="sr"> {{ s.title }}: not run</span></span>{% endif %}{% endfor %}</span></td>
+            {%- else %}
+              {%- set reason = 'not run' if s.id not in r.scenes_present else 'incomplete token timing' if latency else 'not measured' %}
+              <span class="rk gap{{ ' is-cur' if s.id == sc.id }}" title="{{ s.title }}: {{ reason }}">–<span class="sr"> {{ s.title }}: {{ reason }}</span></span>{% endif %}{% endfor %}</span></td>
           <td class="c-pick">
             <label class="pick"><input type="checkbox" data-pick="{{ r.id }}"><span class="sr">Compare {{ r.short_label }}</span></label>
             <a class="cmp-link" href="{{ r.compare_url }}">Compare</a>

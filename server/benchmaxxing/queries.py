@@ -10,23 +10,28 @@ import time
 from urllib.parse import urlencode
 
 from . import content, fmt, scoring
+from .db import LATENCY_VERSION
 from . import suite as su
 
 DEFAULT_SCENE = "c64"
 DEFAULT_SORT = "agg_tps"
-SORT_FIELDS = {"agg_tps": "agg_tps", "per_agent_tps": "per_agent_tps", "ttft": "ttft_median_s", "efficiency": "tok_per_joule"}
+ITL_KEYS = ("itl_p95_ms", "itl_p99_ms")
+LATENCY_FIELDS = (*ITL_KEYS, "itl_intervals")
+SORT_FIELDS = {"agg_tps": "agg_tps", "per_agent_tps": "per_agent_tps", "ttft": "ttft_median_s", "efficiency": "tok_per_joule",
+               **{k: k for k in ITL_KEYS}}
 SORT_LABELS = {"agg_tps": "Total", "per_agent_tps": "Each agent", "ttft": "First token",
-               "efficiency": "Per joule"}
-SORT_ORDER = ["agg_tps", "per_agent_tps", "ttft", "efficiency"]
-CURVE_KEYS = ("agg_tps", "per_agent_tps", "ttft_median_s", "tok_per_joule")
+               "efficiency": "Per joule", **{k: fmt.METRIC_FORMATS[k][0] for k in ITL_KEYS}}
+SORT_ORDER = list(SORT_FIELDS)
+CURVE_KEYS = tuple(SORT_FIELDS.values())
 CHART_METRICS = {"agg_tps": "Total", "per_agent_tps": "Each agent", "ttft_median_s": "First token",
-                 "tok_per_joule": "Per joule"}
+                 "tok_per_joule": "Per joule", **{k: SORT_LABELS[k] for k in ITL_KEYS}}
 BOARD_LIMIT = 500
 CHART_SERIES = 12     # setups that get a name at the end of their line on the board chart: the leaders of the current board
 NEIGHBOURS = 6
 COMPARE_MAX = 4
 COMPARE_ROWS = [  # metric key, better direction (None: no "best")
     ("agg_tps", "high"), ("per_agent_tps", "high"), ("ttft_median_s", "low"), ("ttft_p90_s", "low"),
+    ("itl_p95_ms", "low"), ("itl_p99_ms", "low"),
     ("ttft_max_s", "low"), ("peak_prefill_tps", "high"), ("tok_per_joule", "high"), ("avg_power_w", None),
     ("wall_s", None), ("generated", None),
 ]
@@ -36,7 +41,31 @@ COMPARE_LABELS = {"agg_tps": "Total", "per_agent_tps": "Each agent", "ttft_media
                   "tok_per_joule": "Per joule"}
 STATUSES = ("verified", "flagged")
 METRIC_KEYS = ("agents", "generated", "prompt_tokens", "wall_s", "agg_tps", "per_agent_tps", "ttft_median_s", "ttft_p90_s",
-               "ttft_max_s", "peak_prefill_tps", "prefill_source", "token_timing", "avg_power_w", "tok_per_joule")
+               "ttft_max_s", "peak_prefill_tps", "prefill_source", "token_timing", "avg_power_w", "tok_per_joule", *LATENCY_FIELDS)
+
+
+# Latency is derived separately from immutable bundles. Never rewrite the stored suite metrics.
+SCENE_READ = ("SELECT s.run_id, s.scene, s.metrics, s.status, l.itl_p95_ms, l.itl_p99_ms, l.itl_intervals "
+              "FROM scenes s LEFT JOIN scene_latency l ON l.run_id=s.run_id AND l.scene=s.scene AND l.version=? ")
+
+
+def scene_metrics(row):
+    metrics = json.loads(row["metrics"])
+    if row["itl_intervals"] is not None:
+        metrics.update({k: row[k] for k in LATENCY_FIELDS})
+    return metrics
+
+
+def run_scenes(conn, rid, titles=False):
+    result = {}
+    for row in conn.execute(SCENE_READ + "WHERE s.run_id=?", (LATENCY_VERSION, rid)):
+        sid = row["scene"]
+        if titles and sid not in su.SCENES:
+            continue
+        result[sid] = scene_metrics(row) | {"status": row["status"]}
+        if titles:
+            result[sid]["title"] = su.SCENES[sid]["title"]
+    return result
 
 
 def norm_metrics(m):
@@ -81,8 +110,8 @@ class Snapshot:
             rs = c.execute("SELECT r.id, r.user_id, r.created, r.status, r.hf_id, r.quant, r.engine, r.engine_version, "
                            "r.hardware, r.gpu_name, r.gpu_count, u.handle, u.verified_org FROM runs r "
                            "JOIN users u ON u.id=r.user_id WHERE r.hidden=0 ORDER BY r.created DESC").fetchall()
-            ss = c.execute("SELECT s.run_id, s.scene, s.metrics, s.status FROM scenes s JOIN runs r ON r.id=s.run_id "
-                           "WHERE r.hidden=0 ORDER BY s.rowid").fetchall()
+            ss = c.execute(SCENE_READ + "JOIN runs r ON r.id=s.run_id WHERE r.hidden=0 ORDER BY s.rowid",
+                           (LATENCY_VERSION,)).fetchall()
             # failed checks per load, read only for runs that have a flagged load (the checks are a JSON column)
             cs = c.execute("SELECT id, checks FROM runs WHERE hidden=0 AND (status!='verified' OR id IN "
                            "(SELECT run_id FROM scenes WHERE status!='verified'))").fetchall()
@@ -104,7 +133,7 @@ class Snapshot:
             run = by_id.get(s["run_id"])
             if run is None or s["scene"] not in scene_rows:
                 continue
-            entry = {"scene": s["scene"], "metrics": json.loads(s["metrics"]), "status": s["status"],
+            entry = {"scene": s["scene"], "metrics": scene_metrics(s), "status": s["status"],
                      "failed_checks": failed.get((s["run_id"], s["scene"]), 0)}
             run["scenes"][s["scene"]] = entry
             scene_rows[s["scene"]].append((run, entry))
@@ -194,7 +223,7 @@ def competition_ranks(values, higher_is_better=True):
             for v in values]
 
 
-SORT_CHART_METRIC = {"agg_tps": "agg_tps", "per_agent_tps": "per_agent_tps", "ttft": "ttft_median_s", "efficiency": "tok_per_joule"}
+SORT_CHART_METRIC = SORT_FIELDS
 
 
 def board_url(path="/board", scene=DEFAULT_SCENE, sort=DEFAULT_SORT, model="", gpu="", engine="", verified=False,
@@ -238,7 +267,7 @@ def sorted_scene_rows(data, scene, model="", gpu="", engine="", status="", sort=
             continue
         out.append((run, e))
     key = api_sort_key(sort)
-    rev = key != "ttft_median_s"
+    rev = fmt.METRIC_FORMATS[key][3]
     out.sort(key=lambda t: (t[1]["metrics"].get(key) is None,
                             -(t[1]["metrics"].get(key) or 0) if rev else (t[1]["metrics"].get(key) or 0)))
     if best:
@@ -260,9 +289,14 @@ def api_row(run, e=None):
     return d
 
 
-def api_board(data, scene, model, gpu, engine, sort, status, best, limit):
+def api_board(data, scene, model, gpu, engine, sort, status, best, limit, latency=False):
     rows = sorted_scene_rows(data, scene, model, gpu, engine, status, sort, bool(best))
-    return {"scene": scene, "rows": [api_row(r, e) for r, e in rows[:max(1, min(limit, 500))]]}
+    result = [api_row(r, e) for r, e in rows[:max(1, min(limit, 500))]]
+    # Keep the original board response stable unless latency is explicitly requested.
+    if not latency and sort not in ITL_KEYS:
+        for row in result:
+            row["metrics"] = {k: v for k, v in row["metrics"].items() if k not in LATENCY_FIELDS}
+    return {"scene": scene, "rows": result}
 
 
 # ---------------------------------------------------------------- board view
@@ -290,9 +324,9 @@ def board_view(data, scene=DEFAULT_SCENE, sort=DEFAULT_SORT, filters=None, best=
 
     rows = matching(scene)
     key = api_sort_key(sort)
-    higher = key != "ttft_median_s"
+    higher = fmt.METRIC_FORMATS[key][3]
     ranks = competition_ranks([e["metrics"].get(key) for _, e in rows], higher)
-    lead = next((e["metrics"].get(key) for _, e in rows if e["metrics"].get(key)), None)
+    lead = rows[0][1]["metrics"].get(key) if rows else None
     setups_in = {}
     for run, _ in data.scene_rows[scene]:
         setups_in[setup_key(run)] = setups_in.get(setup_key(run), 0) + 1
@@ -300,7 +334,7 @@ def board_view(data, scene=DEFAULT_SCENE, sort=DEFAULT_SORT, filters=None, best=
     shorts = short_labels([run for run, _ in rows[:CHART_SERIES]])
     for i, ((run, e), rank) in enumerate(zip(rows[:limit], ranks)):
         v = e["metrics"].get(key)
-        bar = None if not v or not lead else (v / lead if higher else lead / v)
+        bar = None if v is None or lead is None else (1.0 if v == lead else v / lead if higher else lead / v)
         d = run_head(run)
         d.update({"rank": rank, "tied": rank is not None and ranks.count(rank) > 1, "position": i + 1,
                   "scene": scene, "scene_status": e["status"], "flagged": e["status"] != "verified",
