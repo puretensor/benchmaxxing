@@ -32,6 +32,10 @@ NVIDIA, AMD and Intel GPUs are detected on their own, and their power is sampled
 
 ## Model evaluations
 
+When the `BMX_FRONTIER_SHA256` variable pins the SHA-256 digest of an approved aggregate snapshot file at `$BMX_DATA/frontier.json`, the PTBench Frontier dashboard serves `/` and `/evaluations`. The Speed board stays at `/board`. Requests to `/evaluations?download=csv` serve the same scores, and invalid pinned data yields an HTTP 503 response. Leaving `BMX_FRONTIER_SHA256` unset retains the previous website. Never put raw answers, question text or private snapshots into `site/` or anywhere else in the repository. See `tests/test_frontier.py` for the synthetic snapshot schema.
+
+### Study archive
+
 `/evaluations` holds PureTensor's own tests of whether a model gets the work right: six studies, each on its own page
 (`/evaluations/workday-3`, `workday-100`, `scheduling`, `checkpoint-update`, `clients`, `wording`) with the data as `/evaluations/<study>.json`
 (the file unchanged) and `/evaluations/<study>.csv` (one row per attempt, generated). The old `/results` answers 301 to `/evaluations`.
@@ -99,7 +103,7 @@ Open one at https://github.com/puretensor/benchmaxxing/issues
 
 | Module | Role |
 |---|---|
-| `config.py` | Settings from `BMX_DATA`, `BMX_SITE`, `BMX_ADMIN_TOKEN`, `BMX_IP_SALT`, `BMX_DEV`, `BMX_TRUSTED_PROXIES`, and the fixed limits. |
+| `config.py` | Settings from `BMX_DATA`, `BMX_FRONTIER_SHA256`, `BMX_SITE`, `BMX_ADMIN_TOKEN`, `BMX_IP_SALT`, `BMX_DEV`, `BMX_TRUSTED_PROXIES`, and the fixed limits. |
 | `db.py` | SQLite: connections that always close, WAL, additive migrations (`PRAGMA user_version`), a stamp for caches. |
 | `ratelimit.py` | In-memory per-key limiter with bounded memory. |
 | `suite.py` | Suite definition (from `bmx.py`), corpus, `/api/suite` description. |

@@ -11,7 +11,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from markupsafe import Markup, escape
 
-from . import __version__, charts, content, eval_charts, evals, fmt, queries, scoring
+from . import __version__, charts, content, eval_charts, evals, fmt, frontier, queries, scoring
 from . import suite as su
 from .web import cached
 
@@ -272,6 +272,12 @@ def board_page(req, home):
 
 @router.api_route("/", methods=["GET", "HEAD"], include_in_schema=False)
 def home(req: Request):
+    if req.app.state.ctx.settings.frontier_sha256:
+        # Keep existing filtered speed-board bookmarks and incoming campaign links working.
+        speed = {"scene", "sort", "m", "model", "gpu", "engine", "verified", "q", "all", "limit"}
+        if speed.intersection(req.query_params):
+            return RedirectResponse("/board?" + req.url.query, status_code=307)
+        return evaluations(req)
     return board_page(req, True)
 
 
@@ -372,16 +378,33 @@ def evals_or_503(req):
     return view, None
 
 
+def frontier_view(ctx):
+    try:
+        return frontier.load(ctx.settings)
+    except (OSError, ValueError, TypeError, RecursionError):
+        return None
+
+
 @router.api_route("/evaluations", methods=["GET", "HEAD"], include_in_schema=False)
 def evaluations(req: Request):
     ctx = req.app.state.ctx
+    board = frontier_view(ctx)
+    if ctx.settings.frontier_sha256 and board is None:
+        return Response("Frontier data could not be verified.", status_code=503, headers={"Cache-Control": "no-store"})
+    if req.query_params.get("download") == "csv":
+        if not board:
+            return not_found(req, 404, "No Frontier data available.")
+        return Response(frontier.export_csv(board), media_type="text/csv",
+                        headers={"Content-Disposition": 'attachment; filename="frontier.csv"', "Cache-Control": "no-store"})
     view, err = evals_or_503(req)
-    if err:
+    if err and not board:
         return err
-    page = page_meta(req, ctx, "Model evaluations \u00b7 Benchmaxxing",
-                     "PureTensor's own tests of whether language models get work right: task-level scores with intervals, paired tests and every attempt.",
-                     "/evaluations", "evaluations")
-    return respond(req, "eval_index.html", {"page": page, "view": view["index"], "capture": False})
+    page = page_meta(req, ctx, "Model evaluations · Benchmaxxing",
+                     "Explore first-pass accuracy, output limits and results by domain across two PTBench Frontier tests."
+                     if board else "Explore Benchmaxxing model evaluations, methods and study data.",
+                     "/" if board else "/evaluations", "evaluations")
+    return respond(req, "eval_index.html", {"page": page, "view": view["index"] if view else None,
+                                           "board": board, "capture": False})
 
 
 @router.api_route("/evaluations/{name}", methods=["GET", "HEAD"], include_in_schema=False)
