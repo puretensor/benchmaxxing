@@ -23,7 +23,7 @@ function hint() {
 }
 
 export function initChart(host) {
-  let sticky = null;
+  let sticky = null, setup = null;
   const $ = (sel) => [...host.querySelectorAll(sel)];
 
   function readout(id) {
@@ -63,7 +63,7 @@ export function initChart(host) {
   const inScope = (t) => t.closest?.('.sc-svg, .sc-end, tbody tr, .bars li');
   host.addEventListener('pointerover', (e) => {
     if (e.pointerType === 'touch' || !inScope(e.target)) return;
-    focus(idOf(e.target));
+    focus(idOf(e.target) || sticky);
   });
   host.addEventListener('pointerout', (e) => {
     if (e.pointerType === 'touch' || !inScope(e.target)) return;
@@ -72,13 +72,32 @@ export function initChart(host) {
   });
   host.addEventListener('focusin', (e) => { if (e.target.closest?.('tbody tr')) focus(idOf(e.target)); });
   host.addEventListener('focusout', (e) => { if (e.target.closest?.('tbody tr')) focus(sticky); });
-  // touch and click on a line: keep it until the next tap elsewhere
-  host.addEventListener('click', (e) => {
-    const hit = e.target.closest?.('.sc-svg .ser');
-    if (hit) { sticky = sticky === hit.dataset.run ? null : hit.dataset.run; focus(sticky); }
-    else if (!e.target.closest('tbody tr, .sc-end')) { sticky = null; focus(null); }
+  // Expose overlapping lines to keyboard and touch users as well.
+  function pin(id) {
+    sticky = id;
+    const control = host.querySelector('[data-curve]');
+    if (control) {
+      control.value = sticky || '';
+      setup = id && host.querySelector('tr[data-run="' + CSS.escape(id) + '"]')?.dataset.setup;
+    }
+    focus(sticky);
+  }
+  host.addEventListener('change', (e) => {
+    if (e.target.matches('[data-curve]')) pin(e.target.value || null);
   });
-  host.addEventListener('bmx:swap', () => { if (sticky && !host.querySelector(`.ser[data-run="${sticky}"]`)) sticky = null; focus(sticky); });
+  host.addEventListener('click', (e) => {
+    if (e.target.closest('.speed-inspect, .ruler, .speed-metric, .speed-results, .filters')) return;
+    const hit = e.target.closest('.sc-svg .ser, .sc-end');
+    if (hit) pin(sticky === hit.dataset.run ? null : hit.dataset.run);
+    else if (!e.target.closest('tbody tr')) pin(null);
+  });
+  host.addEventListener('bmx:swap', () => {
+    // On a best-run board a different run can represent this setup at the next load.
+    if (sticky && setup && host.dataset.best === '1') {
+      sticky = host.querySelector('tr[data-setup="' + CSS.escape(setup) + '"]')?.dataset.run || sticky;
+    }
+    pin(sticky && host.querySelector('.ser[data-run="' + CSS.escape(sticky) + '"]') ? sticky : null);
+  });
   focus(null);
   return { focus };
 }

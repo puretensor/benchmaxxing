@@ -51,6 +51,29 @@ def run(pw):
     out["race_url"] = pg.url
     out["race_current"] = pg.evaluate("document.querySelector('#ruler a.stop[aria-current]').dataset.scene")
 
+    # Empty results must leave the same search input active and able to recover.
+    pg.goto(B + "/board")
+    pg.set_default_timeout(6000)
+    search = pg.locator('input[name=q]')
+    out["search_focus"] = []
+    for term, count in (("zz-unmatched", 0), ("alpha", 1), ("", 2)):
+        search.fill(term)
+        pg.wait_for_function("n => document.querySelectorAll('tr[data-run]').length === n && !document.getElementById('board').hasAttribute('aria-busy')", arg=count)
+        out["search_focus"].append(search.evaluate("e => document.activeElement === e"))
+
+    # A pinned setup follows its best run to the next load. Phones also get the same sorting and comparison controls.
+    pg.set_viewport_size({"width": 390, "height": 820})
+    pg.select_option("[data-curve]", value="alphaone")
+    pg.click('#ruler a.stop[data-scene="c8"]')
+    pg.wait_for_selector('#board[data-scene="c8"]')
+    out["pinned"] = pg.input_value("[data-curve]")
+    pg.select_option('[data-speed-metric]', label='Per agent')
+    pg.wait_for_selector('#chart[data-metric="per_agent_tps"]')
+    out["speed_sort"] = pg.input_value('select[name=sort]')
+    selected = pg.select_option("[data-curve]", index=1)[0]
+    out["curve"] = pg.locator(".sc-svg.lin .ser.is-focus").get_attribute("data-run") == selected
+    out["mobile_pick"] = pg.locator("input[data-pick]").first.is_visible()
+
     # text at 200% never pushes the page sideways or the menu off a 320px screen
     for w in (320, 390, 1440):
         c = b.new_context(viewport={"width": w, "height": 800}, bypass_csp=True); p2 = c.new_page()

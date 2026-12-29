@@ -3,7 +3,7 @@
 {% block head %}<link rel="stylesheet" href="{{ asset('css/doc.css') }}">{% endblock %}
 {% block scripts %}<script type="module" src="{{ asset('js/doc.js') }}"></script>{% endblock %}
 {% block main %}
-<div class="wrap">
+<div class="wrap speed-doc">
   <header class="doc-head">
     <h1 class="h1">How a run is recorded, checked and scored.</h1>
     <p class="sub">{{ view.intro }}</p>
@@ -23,7 +23,7 @@
         <table class="mt stack" role="table" aria-label="Benchmark suite">
           <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Scene</th><th scope="col" role="columnheader">What it runs</th><th scope="col" class="num" role="columnheader">Agents</th><th scope="col" class="num" role="columnheader">Context</th><th scope="col" class="num" role="columnheader">Output cap</th></tr></thead>
           <tbody role="rowgroup">{% for s in view.suite.scenes %}
-            <tr role="row"><th scope="row" class="c-scene" role="rowheader"><code>{{ s.id }}</code></th><td class="c-what" role="cell">{{ s.title }}</td>
+            <tr role="row"><th scope="row" class="c-scene" role="rowheader"><a href="/board?scene={{ s.id }}" aria-label="{{ s.id }} · {{ s.title }}"><code>{{ s.id }}</code></a></th><td class="c-what" role="cell">{{ s.title }}</td>
               <td class="num" role="cell" data-label="Agents">{{ s.agents }}</td>
               <td class="num" role="cell" data-label="Context">{% if s.ctx_chars %}{{ s.ctx_chars|num }} chars{% else %}task only{% endif %}</td>
               <td class="num" role="cell" data-label="Output cap">{{ s.max_tokens|num }}</td></tr>{% endfor %}

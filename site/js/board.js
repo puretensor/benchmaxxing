@@ -152,6 +152,7 @@ if (board) {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     const a = e.target.closest('a[href]');
     if (a && board.contains(a)) {
+      if (a.getAttribute('href').startsWith('#')) return;
       const u = new URL(a.href, location.href);
       if (u.origin !== location.origin || u.pathname !== location.pathname) return;   // run pages, compare: plain navigation
       e.preventDefault();
@@ -162,6 +163,13 @@ if (board) {
     // the whole row opens the run
     const tr = e.target.closest('tbody tr[data-url]');
     if (tr && !e.target.closest('a, button, input, label, select') && !String(getSelection())) location.href = tr.dataset.url;
+  });
+
+  board.addEventListener('change', (e) => {
+    if (e.target.matches('[data-speed-metric]')) {
+      typing = false;
+      go(e.target.value, 'push');
+    }
   });
 
   // ------------------------------------------------------------------ filters: a GET form made live

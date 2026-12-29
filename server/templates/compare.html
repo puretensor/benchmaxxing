@@ -28,7 +28,8 @@
 {% block head %}<link rel="stylesheet" href="{{ asset('css/compare.css') }}">{% endblock %}
 
 {% block main %}
-<div class="wrap"><div class="pagehead">
+<div class="wrap"><div class="pagehead cmp-head">
+  <nav class="crumb" aria-label="Breadcrumb"><a href="/board">Speed board</a> / <span aria-current="page">Compare</span></nav>
   <h1>{% if view.empty %}Compare runs{% elif view.count == 1 %}Compare this run with another{% else %}Comparing {{ view.count }} runs{% endif %}</h1>
   <p class="sub">Up to {{ view.max }} runs side by side: how each one scales with load, then every measurement. The best value in each row is marked.</p>
 </div></div>
@@ -80,7 +81,10 @@
 </section>
 
 <section class="charts" aria-labelledby="ch-h">
-  <h2 id="ch-h">How each run scales</h2>
+  <div class="t-head">
+    <h2 id="ch-h">How each run scales</h2>
+    <a class="act" href="#t-h">View measurements ↓</a>
+  </div>
   <div class="grid" style="--n:{{ view.count }}">
     {% for key, title, note in metrics %}
     <div class="chart-cell">
@@ -99,7 +103,7 @@
 
 <section class="detail" aria-labelledby="t-h">
   <div class="t-head">
-    <h2 id="t-h">Every number</h2>
+    <h2 id="t-h">All measurements</h2>
     {% if n_more.v %}<button class="tbtn" type="button" id="more-btn" aria-pressed="false" hidden>Show all measurements</button>{% endif %}
   </div>
   <p class="note t-note">Best is the highest value, or for first-token times the lowest. Where a value was not measured there is a dash. Power, scene time and token counts have no best.</p>
