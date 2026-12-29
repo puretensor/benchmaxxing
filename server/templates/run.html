@@ -23,6 +23,7 @@
 
 {% macro tps(v) %}{% if v is none %}–{% else %}{{ v|num(0 if v >= 100 else 1) }}{% endif %}{% endmacro %}
 {% macro n_(v) %}{% if v is none %}–{% else %}{{ v|num }}{% endif %}{% endmacro %}
+{% macro latency(v) %}{% if v is none %}{{ missing('not measured') }}{% else %}{{ v|num(1) }} ms{% endif %}{% endmacro %}
 {% macro glyph(ok) -%}
 {%- if ok -%}<svg class="gl" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 8.6 6.4 12 13 4.4"/></svg>
 {%- else -%}<svg class="gl" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 4l8 8M12 4l-8 8"/></svg>{%- endif -%}
@@ -105,6 +106,20 @@
       {'key': 'per_agent_tps', 'name': 'Per agent', 'value': tps(m.per_agent_tps), 'unit': 'tok/s' if m.per_agent_tps is not none else '', 'sub': none, 'url': '#c-per', 'active': false},
       {'key': 'ttft', 'name': 'Time to first token', 'value': ((t * 1000)|round|int|num if t < 1 else t|num(1 if t >= 10 else 2)) if t is not none else '–', 'unit': ('ms' if t < 1 else 's') if t is not none else '', 'sub': ('90% within ' ~ ttft(p90)) if p90 is not none else none, 'url': '#c-ttft', 'active': false}
     ], 'The three readings at this load') }}
+    <section class="rn-itl" aria-labelledby="itl-h">
+      <div>
+        <h2 id="itl-h"><a href="/method#itl">Inter-token latency</a></h2>
+        {% if m.get('itl_intervals') %}<p>{{ m.itl_intervals|num }} gaps at the client · Lower is better</p>{% endif %}
+      </div>
+      {% if m.get('itl_intervals') %}
+      <dl>
+        <div><dt>P95</dt><dd>{{ latency(m.itl_p95_ms) }}</dd></div>
+        <div><dt>P99</dt><dd>{{ latency(m.itl_p99_ms) }}</dd></div>
+      </dl>
+      {% else %}
+      <p>Unavailable for this load</p>
+      {% endif %}
+    </section>
     {% set more = {'peak_prefill_tps': 'Input read', 'tok_per_joule': 'Per joule', 'avg_power_w': 'GPU power', 'wall_s': 'Wall time', 'generated': 'Tokens written'} %}
     <dl class="rn-detail" aria-label="More figures at this load">{% for h in view.headline if h.key in more and h.value is not none %}<div><dt>{{ more[h.key] }}</dt><dd>{{ h.text_with_unit }}</dd></div>{% endfor %}</dl>
     {% endif %}
@@ -147,7 +162,7 @@
       <table class="tbl rn-tbl">
         <thead>
           <tr>
-            <th scope="col">Load</th><th scope="col">Rank by total</th><th scope="col" class="num">Total tok/s</th><th scope="col" class="num">Each agent tok/s</th><th scope="col" class="num">First token</th><th scope="col" class="num">90% within</th><th scope="col" class="num">Input read tok/s</th><th scope="col" class="num">Prompt tokens</th><th scope="col" class="num">Written</th><th scope="col" class="num">Wall time</th><th scope="col" class="num">Power</th><th scope="col" class="num">Per joule tok/J</th><th scope="col">Checks</th>
+            <th scope="col">Load</th><th scope="col">Rank by total</th><th scope="col" class="num">Total tok/s</th><th scope="col" class="num">Each agent tok/s</th><th scope="col" class="num">First token</th><th scope="col" class="num">First token P90</th><th scope="col" class="num">Inter-token P95</th><th scope="col" class="num">Inter-token P99</th><th scope="col" class="num">Input read tok/s</th><th scope="col" class="num">Prompt tokens</th><th scope="col" class="num">Written</th><th scope="col" class="num">Wall time</th><th scope="col" class="num">Power</th><th scope="col" class="num">Per joule tok/J</th><th scope="col">Checks</th>
           </tr>
         </thead>
         <tbody>
@@ -160,7 +175,9 @@
             <td class="num" data-l="Total tok/s">{{ tps(x.agg_tps) }}</td>
             <td class="num" data-l="Each agent tok/s">{{ tps(x.per_agent_tps) }}</td>
             <td class="num" data-l="First token">{{ ttft(x.ttft_median_s) }}</td>
-            <td class="num" data-l="90% within">{{ ttft(x.ttft_p90_s) }}</td>
+            <td class="num" data-l="First token P90">{{ ttft(x.ttft_p90_s) }}</td>
+            <td class="num" data-l="Inter-token P95">{{ latency(x.get('itl_p95_ms')) }}</td>
+            <td class="num" data-l="Inter-token P99">{{ latency(x.get('itl_p99_ms')) }}</td>
             <td class="num" data-l="Input read tok/s">{{ n_(x.peak_prefill_tps) }}</td>
             <td class="num" data-l="Prompt tokens">{{ n_(x.prompt_tokens) }}</td>
             <td class="num" data-l="Written">{{ n_(x.generated) }}</td>
@@ -170,7 +187,7 @@
             <td data-l="Checks">{% if s.failed_checks %}<b class="rn-bad">{{ s.failed_checks }} failed</b>{% elif s.status != 'verified' %}<b class="rn-bad">Flagged</b>{% else %}Passed{% endif %}</td>
           </tr>
           {% elif sid in miss %}
-          <tr class="is-missing"><th scope="row" data-l="Load">{{ miss[sid].title }}</th><td colspan="12" class="gap">Not run</td></tr>
+          <tr class="is-missing"><th scope="row" data-l="Load">{{ miss[sid].title }}</th><td colspan="14" class="gap">Not run</td></tr>
           {% endif %}
           {% endfor %}
         </tbody>

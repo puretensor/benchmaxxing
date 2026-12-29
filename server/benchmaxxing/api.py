@@ -169,11 +169,11 @@ async def submit(req: Request):
 
 @router.get("/api/board")
 def board(req: Request, scene: str = "c64", model: str = "", gpu: str = "", engine: str = "", sort: str = "agg_tps",
-          status: str = "", best: int = 1, limit: int = 100):
+          status: str = "", best: int = 1, limit: int = 100, latency: bool = False):
     if scene not in bmx.SCENES:
         raise HTTPException(400, "unknown scene")
     data = ctx_of(req).snapshot.get()
-    return cached_json(req, queries.api_board(data, scene, model, gpu, engine, sort, status, best, limit),
+    return cached_json(req, queries.api_board(data, scene, model, gpu, engine, sort, status, best, limit, latency),
                        ctx_of(req).settings.api_max_age)
 
 
@@ -197,8 +197,7 @@ def recent(req: Request, limit: int = 20):
         out = []
         for r in rs:
             d = queries.api_row(r)
-            d["scenes"] = {s["scene"]: json.loads(s["metrics"]) | {"status": s["status"]}
-                           for s in c.execute("SELECT * FROM scenes WHERE run_id=?", (r["id"],))}
+            d["scenes"] = queries.run_scenes(c, r["id"])
             out.append(d)
     return cached_json(req, {"runs": out}, ctx_of(req).settings.api_max_age)
 
@@ -213,8 +212,7 @@ def get_run(req: Request, rid: str):
             raise HTTPException(404, "no such run")
         d = queries.api_row(r)
         d["meta"] = json.loads(r["meta"]); d["checks"] = json.loads(r["checks"])
-        d["scenes"] = {s["scene"]: json.loads(s["metrics"]) | {"status": s["status"], "title": bmx.SCENES[s["scene"]]["title"]}
-                       for s in c.execute("SELECT * FROM scenes WHERE run_id=?", (rid,)) if s["scene"] in bmx.SCENES}
+        d["scenes"] = queries.run_scenes(c, rid, titles=True)
         d["flags"] = c.execute("SELECT COUNT(*) FROM flags WHERE run_id=?", (rid,)).fetchone()[0]
     return cached_json(req, d, ctx_of(req).settings.api_max_age)
 

@@ -175,7 +175,7 @@ def points_of(series_item, key):
 BOARD_LINES = 60        # lines on the board chart: the leaders are named (queries.CHART_SERIES of them), the rest are hairlines
 RUN_CHART_H = 180       # plot height of the three small charts on a run page (CSS px; the template stretches it)
 BOARD_PAGE = 50         # table rows before "Show more"
-SORT_METRIC = {"agg_tps": "agg_tps", "per_agent_tps": "per_agent_tps", "ttft": "ttft_median_s", "efficiency": "tok_per_joule"}
+SORT_METRIC = queries.SORT_FIELDS
 LOG_METRICS = ("per_agent_tps", "ttft_median_s")
 
 
@@ -222,7 +222,7 @@ def board_page(req, home):
     data = ctx.snapshot.get()
     scene = pick(param(req, "scene", 12), su.SCENES, queries.DEFAULT_SCENE)
     sort = pick(param(req, "sort", 20), queries.SORT_ORDER, queries.DEFAULT_SORT)
-    m = pick(param(req, "m", 20), CHART_METRICS, SORT_METRIC[sort])   # the chart follows the sort unless asked otherwise
+    m = pick(param(req, "m", 20), queries.CURVE_KEYS, SORT_METRIC[sort])   # the chart follows the sort unless asked otherwise
     asked = {"model": param(req, "model"), "gpu": param(req, "gpu"), "engine": param(req, "engine")}
     f = {"model": pick(asked["model"], data.facet_values("hf_id"), ""),
          "gpu": pick(asked["gpu"], data.facet_values("gpu_name"), ""),
@@ -250,7 +250,10 @@ def board_page(req, home):
                 view = queries.board_view(data, scene, sort, f, best, q, m, path=path)
     lim = param(req, "limit", 4)
     limit = min(500, max(BOARD_PAGE, int(lim))) if lim.isascii() and lim.isdigit() else BOARD_PAGE
-    bchart = board_chart(view["rows"], m)
+    rows = view["rows"]
+    if m in queries.ITL_KEYS:
+        rows = [r for r in rows if r["metrics"][m] is not None]
+    bchart = board_chart(rows, m)
     rank_cells(view["rows"], view["sort"]["field"], view["sort"]["higher_is_better"])
     mv = queries.method_view(ctx.suite, ctx.settings)
     selected_agents = su.SCENES[scene]["streams"] if scene in su.AGENT_SCENES else None
@@ -264,6 +267,7 @@ def board_page(req, home):
     ev = ctx.evals.get()[0] if home else None
     return respond(req, "board.html", {"page": page, "view": view, "is_home": home, "study": ev["index"]["main"][0] if ev else None,
                                        "study_count": len(ev["studies"]) if ev else 0, "board_chart": bchart, "labelled": queries.CHART_SERIES,
+                                       "sort_metric": SORT_METRIC, "itl_keys": queries.ITL_KEYS,
                                        "at_agents": selected_agents, "fallback": fallback, "elsewhere": elsewhere, "unknown_filters": unknown,
                                        "limit": limit, "page_size": BOARD_PAGE, "replay": view["leader"] if home else None, "capture": False,
                                        "how_checked": {"intro": mv["checks_intro"], "hard": mv["hard_checks"],

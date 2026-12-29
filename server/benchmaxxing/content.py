@@ -33,6 +33,12 @@ METRICS = [
     {"id": "ttft_median_s", "name": "First token",
      "text": ("From sending a request to its first token, median and 90th percentile across agents. On context scenes "
               "this is mostly reading time.")},
+    {"id": "itl", "name": "Inter-token latency (P95 and P99)",
+     "text": ("At least 95% of the gaps between tokens are no longer than the P95 value. P99 covers 99%. "
+              "We pool consecutive gaps within each session across the workload and use the nearest rank. "
+              "We exclude the wait for the first token. The client records arrivals to 0.1 ms, so tokens delivered "
+              "together can have zero gap. We include those zeros. A result requires one timestamp per token "
+              "in every session, confirmed by the server’s token counts.")},
     {"id": "peak_prefill_tps", "name": "Input read",
      "text": ("The fastest one-second rise of the engine's prompt-token counter during the scene, sampled every 250 ms "
               "(vLLM, SGLang, llama.cpp and Flare expose one). Without a counter: prompt tokens over the slowest first "

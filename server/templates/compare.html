@@ -3,7 +3,7 @@
 {% set runs = view.runs %}
 {% set ids = runs|map(attribute='id')|list %}
 {% set metrics = [('agg_tps', 'Total, tok/s', 'All agents together. Higher is better.'), ('per_agent_tps', 'Each agent, tok/s', 'The median agent. Log scale. Higher is better.'), ('ttft_median_s', 'First token', 'Median wait. Log scale. Lower is better.'), ('tok_per_joule', 'Per joule, tok/J', 'Missing where a scene ran under 5 seconds. Higher is better.')] %}
-{% set main_keys = ['agg_tps', 'per_agent_tps', 'ttft_median_s', 'ttft_p90_s', 'tok_per_joule'] %}
+{% set main_keys = ['agg_tps', 'per_agent_tps', 'ttft_median_s', 'ttft_p90_s', 'itl_p95_ms', 'itl_p99_ms', 'tok_per_joule'] %}
 {% set n_more = namespace(v=0) %}
 {% for s in view.scenes %}{% for row in s.rows if row.key not in main_keys %}{% set n_more.v = n_more.v + 1 %}{% endfor %}{% endfor %}
 
@@ -106,7 +106,7 @@
     <h2 id="t-h">All measurements</h2>
     {% if n_more.v %}<button class="tbtn" type="button" id="more-btn" aria-pressed="false" hidden>Show all measurements</button>{% endif %}
   </div>
-  <p class="note t-note">Best is the highest value, or for first-token times the lowest. Where a value was not measured there is a dash. Power, scene time and token counts have no best.</p>
+  <p class="note t-note">Lower is better for first-token times and <a href="/method#itl">inter-token latency</a>. Higher is better for throughput and efficiency. A dash means no measurement.</p>
 
   <div class="table-wrap" id="cmp-wrap">
   <table class="tbl cmp-t" id="cmp-t" style="--n:{{ view.count }}">

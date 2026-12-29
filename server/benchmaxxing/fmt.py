@@ -8,6 +8,8 @@ METRIC_FORMATS = {
     "per_agent_tps": ("Each agent", "tok/s", 1, True),
     "ttft_median_s": ("First token, median", "s", 2, False),
     "ttft_p90_s": ("First token, 90th percentile", "s", 2, False),
+    "itl_p95_ms": ("Inter-token P95", "ms", 1, False),
+    "itl_p99_ms": ("Inter-token P99", "ms", 1, False),
     "ttft_max_s": ("First token, slowest", "s", 2, False),
     "peak_prefill_tps": ("Input read", "tok/s", 0, True),
     "tok_per_joule": ("Per joule", "tok/J", 2, True),

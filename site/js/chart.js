@@ -8,9 +8,11 @@ const FORMAT = {
   agg_tps: (v) => nf(v, v >= 100 ? 0 : 1),
   per_agent_tps: (v) => nf(v, v >= 100 ? 0 : 1),
   ttft_median_s: (v) => (v < 1 ? `${nf(v * 1000)} ms` : `${nf(v, v >= 10 ? 1 : 2)} s`),
+  itl_p95_ms: (v) => nf(v, 1), itl_p99_ms: (v) => nf(v, 1),
   tok_per_joule: (v) => nf(v, 2),
 };
-const UNIT = { agg_tps: 'tok/s in total', per_agent_tps: 'tok/s for each agent', ttft_median_s: 'to the first token', tok_per_joule: 'tok/J' };
+const UNIT = { agg_tps: 'tok/s in total', per_agent_tps: 'tok/s for each agent', ttft_median_s: 'to the first token', tok_per_joule: 'tok/J',
+  itl_p95_ms: 'P95 inter-token latency (ms)', itl_p99_ms: 'P99 inter-token latency (ms)' };
 
 // The hint under no focus: worded for a mouse (point) and for a finger (tap); css shows the one that fits the device.
 function hint() {
@@ -46,7 +48,7 @@ export function initChart(host) {
     for (const a of AGENTS) {
       const wrap = document.createElement('span');
       const l = Object.assign(document.createElement('span'), { className: 'at-l' + (a === curAgents ? ' on' : ''), textContent: `${a} ` });
-      const v = Object.assign(document.createElement('span'), { className: 'v', textContent: a in pts ? FORMAT[metric](pts[a]) : 'not run' });
+      const v = Object.assign(document.createElement('span'), { className: 'v', textContent: a in pts ? FORMAT[metric](pts[a]) : metric.startsWith('itl_') ? 'N/A' : 'not run' });
       wrap.append(l, v);
       out.append(wrap);
     }
