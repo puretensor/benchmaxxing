@@ -47,7 +47,9 @@
 {% if not capture %}
 <footer class="foot">
   <div class="wrap foot-in">
-    <p>Made by <a href="https://puretensor.ai">PureTensor</a>. {{ site_stats.runs|num }} runs, {{ site_stats.tokens|num }} tokens written.</p>
+    <p>Made by <a href="https://puretensor.ai">PureTensor</a>.
+      {% if board is defined and board and page.nav == 'evaluations' %}{{ board.attempts|num }} first-pass answers across {{ board.domains|length }} domains.
+      {% else %}{{ site_stats.runs|num }} runs, {{ site_stats.tokens|num }} tokens written.{% endif %}</p>
     <nav aria-label="Footer">
       <ul>
         <li><a href="/board">Speed board</a></li><li><a href="/evaluations">Model evaluations</a></li><li><a href="/method">Method</a></li><li><a href="/submit">Submit a run</a></li>

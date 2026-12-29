@@ -1,5 +1,6 @@
 """What a visitor sees after the interactions that once went wrong, in a real browser. Needs the system python3 with playwright
 and its browsers (the venv has neither), so it skips where they are not installed."""
+from contextlib import contextmanager
 import json
 import shutil
 import socket
@@ -32,7 +33,6 @@ pytestmark = pytest.mark.skipif(not have_browser(PY), reason="no python3 with pl
 @pytest.fixture(scope="module")
 def live(tmp_path_factory):
     tmp_path = tmp_path_factory.mktemp("live")
-    import uvicorn
     s = Settings(data=tmp_path / "d", site=REPO / "site", admin="a", ip_salt="s", dev=True)
     app = create_app(s)
     seed(app.state.ctx.db, [   # one setup whose best run differs by load, and a second setup
@@ -43,6 +43,13 @@ def live(tmp_path_factory):
         dict(id="betaone", handle="bob", hf_id="o/beta", quant="Q4", engine="sglang", gpu_name="G2", created=3,
              scenes={"c1": {"agg_tps": 50.0}, "c8": {"agg_tps": 200.0}, "c32": {"agg_tps": 300.0}, "c64": {"agg_tps": 400.0}}),
     ])
+    with serve(app) as url:
+        yield url
+
+
+@contextmanager
+def serve(app):
+    import uvicorn
     with socket.socket() as sk:
         sk.bind(("127.0.0.1", 0)); port = sk.getsockname()[1]
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="error"))
@@ -51,8 +58,11 @@ def live(tmp_path_factory):
         if server.started:
             break
         time.sleep(0.05)
-    yield "http://127.0.0.1:%d" % port
-    server.should_exit = True; t.join(5)
+    try:
+        yield "http://127.0.0.1:%d" % port
+    finally:
+        server.should_exit = True
+        t.join(5)
 
 
 @pytest.fixture(scope="module")

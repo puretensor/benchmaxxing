@@ -1,54 +1,136 @@
-{# /evaluations: what these tests are, the main studies as real previews, the supporting studies, how to read them. #}
 {% extends "base.html" %}
-{% from "_evals.html" import forest, run_key with context %}
-{% block head %}<link rel="stylesheet" href="{{ asset('css/doc.css') }}"><link rel="stylesheet" href="{{ asset('css/evals.css') }}">{% endblock %}
-{% block scripts %}<script type="module" src="{{ asset('js/evals.js') }}"></script>{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ asset('css/doc.css') }}">
+<link rel="stylesheet" href="{{ asset('css/evals.css') }}">
+{% if board %}<link rel="stylesheet" href="{{ asset('css/frontier.css') }}">{% endif %}
+{% endblock %}
+{% block scripts %}
+<script type="module" src="{{ asset('js/evals.js') }}"></script>
+{% if board %}<script type="module" src="{{ asset('js/frontier.js') }}"></script>{% endif %}
+{% endblock %}
 {% block main %}
+{% if board %}
+<div class="wrap frontier" data-frontier="{{ board|tojson|forceescape }}">
+  <div class="fr-intro">
+    <div>
+      <div class="fr-meta"><strong>Diagnostic</strong><span>PTBench {{ board.version }}</span><time datetime="{{ board.date }}">{{ board.stamp }}</time></div>
+      <h1>Model evaluations</h1>
+      <p>Compare how often models solve the same questions on their first attempt.</p>
+    </div>
+    <div class="fr-links">
+      <a href="#method" class="fr-method-link">Method</a>
+      <a class="fr-download" href="/evaluations?download=csv" download="frontier.csv">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="M8 1v9m-4-4 4 4 4-4M2 11v3h12v-3"/></svg>Download CSV</a>
+    </div>
+  </div>
+  <span class="sr">{{ board.rows|length }} configurations on Frontier-1, {{ board.paired }} on Frontier-2.</span>
+  <div class="fr-dashboard" hidden>
+    <div class="fr-switch">
+      <div class="fr-tabs" aria-label="Choose a benchmark" role="group">
+        <button type="button" data-panel="both" aria-pressed="true">Both tests</button>
+        <button type="button" data-panel="f1" aria-pressed="false">Frontier-1</button>
+        <button type="button" data-panel="f2" aria-pressed="false">Frontier-2</button>
+      </div>
+      <p id="fr-coverage"></p>
+    </div>
+    <div class="fr-grid">
+      <section class="fr-chart fr-paper" aria-labelledby="fr-chart-h">
+        <div class="fr-title">
+          <h2 id="fr-chart-h">First-pass accuracy</h2>
+          <label class="fr-metric"><span class="sr">Chart metric</span>
+            <select id="fr-metric"><option value="score">Accuracy</option><option value="tokens">Tokens</option><option value="cutoff">Cutoff rate</option></select>
+          </label>
+        </div>
+        <div class="fr-key" id="fr-key"></div>
+        <div id="fr-bars" role="group" aria-label="Select a configuration to inspect its answers"></div>
+        <p id="fr-hint" class="fr-fine"></p>
+        <a href="#fr-inspect" class="fr-jump">View answer breakdown ↓</a>
+      </section>
+      <section class="fr-inspect" id="fr-inspect" aria-labelledby="fr-current" aria-live="polite">
+        <div class="fr-title">
+          <h2>Answer breakdown</h2>
+          <label class="fr-choose"><span class="sr">Breakdown test</span>
+            <select data-focus-panel><option value="f1">Frontier-1</option><option value="f2" selected>Frontier-2</option></select>
+          </label>
+        </div>
+        <div id="fr-outcome"></div>
+      </section>
+    </div>
+    <section class="fr-domains fr-paper" aria-labelledby="fr-heat-h">
+      <div class="fr-title"><h2 id="fr-heat-h">Accuracy by domain</h2>
+        <label class="fr-choose"><span class="sr">Domain test</span>
+          <select data-focus-panel><option value="f1">Frontier-1</option><option value="f2" selected>Frontier-2</option></select>
+        </label>
+      </div>
+      <div class="fr-context"><p class="fr-fine" id="fr-heat-note"></p>
+        <div class="fr-scale" aria-hidden="true"><span>0%</span><i></i><span>100%</span></div>
+      </div>
+      <div class="fr-scroll" tabindex="0" role="region" aria-labelledby="fr-heat-h">
+        <table id="fr-heat"></table>
+      </div>
+      <p id="fr-cell-info" class="fr-fine" aria-live="polite"></p>
+    </section>
+    <section class="fr-pair fr-paper" aria-labelledby="fr-pair-h">
+      <div class="fr-title"><h2 id="fr-pair-h">Compare two configurations</h2>
+        <label class="fr-choose"><span class="sr">Comparison test</span>
+          <select data-focus-panel><option value="f1">Frontier-1</option><option value="f2" selected>Frontier-2</option></select>
+        </label>
+      </div>
+      <div class="fr-selectors">
+        <label><span>A</span><select id="fr-a" aria-label="First configuration"></select></label>
+        <label><span>B</span><select id="fr-b" aria-label="Second configuration"></select></label>
+      </div>
+      <div id="fr-summary" aria-live="polite"></div>
+      <p class="fr-fine" id="fr-note"></p>
+    </section>
+  </div>
+  <details id="fr-data" class="fr-drawer" open>
+    <summary>All first-pass scores <span>{{ board.attempts|num }} answers</span></summary>
+    {% for key, n in board.sizes.items() %}
+    <div class="fr-scroll" tabindex="0" role="region" aria-label="Frontier-{{ loop.index }} first-pass answers">
+      <table class="fr-table">
+        <caption>Frontier-{{ loop.index }} · {{ n }} questions</caption>
+        <thead><tr><th scope="col">Configuration</th><th scope="col">Thinking</th><th scope="col">Correct</th><th scope="col">Accuracy</th><th scope="col">95% interval</th><th scope="col">Cutoffs</th><th scope="col">Wrong</th><th scope="col">Invalid</th><th scope="col">Output tokens</th></tr></thead>
+        <tbody>
+        {% for row in board.rows if row[key] %}
+        {% set item = row[key] %}
+        <tr><th scope="row">{{ row.name }} · {{ row.variant }}</th><td>{{ row.profile }}</td><td>{{ item.correct }}/{{ n }}</td>
+          <td>{{ "%.2f"|format(100 * item.correct / n) }}%</td><td>{{ "%.2f"|format(item.ci[0]) }}–{{ "%.2f"|format(item.ci[1]) }}%</td>
+          <td>{{ item.length }}</td><td>{{ item.wrong }}</td><td>{{ item.invalid }}</td><td>{{ item.tokens|num }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endfor %}
+  </details>
+  <details id="method" class="fr-drawer">
+    <summary>How the tests work <span>PTBench {{ board.version }}</span></summary>
+    <div class="fr-method">
+      <section><h3>Two tests, separate scores</h3><p>Frontier-1 covers {{ board.sizes.f1 }} questions across {{ board.domains|length }} domains. Frontier-2 covers {{ board.sizes.f2 }} harder questions. Each configuration answers the same questions within a test.</p>
+        <p>Repeat runs of the same questions test consistency and add nothing to accuracy or sample size.</p></section>
+      <section><h3>One attempt per question</h3><p>The limit is 32,768 output tokens including reasoning, with temperature zero and eight requests in flight. The deadline is 900 seconds on Frontier-1 and 600 seconds on Frontier-2.</p>
+        <p>A response reaching the output cap counts as a miss even if it contains an answer. Infrastructure failures invalidate a run.</p></section>
+      <section><h3>Thinking profiles</h3><p>High uses the model’s effort control. Fixed enables native reasoning without an effort scale. Harmony High identifies the separate, locked GPT-OSS protocol on Frontier-1. F16 and Q4_K_M refer to model file labels.</p>
+        <p>Diagnostic scores describe deployed configurations whose runtime and model settings may both differ, so a change in score cannot be attributed solely to the checkpoint or precision.</p></section>
+      <section><h3>Reading the figures</h3><p>Resampling question families within domains 4,000 times produces 95% intervals that describe question selection. The full range of model behaviour extends beyond these bounds.</p>
+        <p>Eight questions per domain on the harder panel leave domain scores sensitive to individual outcomes. Treat small differences with caution.</p></section>
+    </div>
+  </details>
+  {% if view %}
+  <details id="archive" class="fr-drawer">
+    <summary>Study archive <span>{{ view.main|length + view.supporting|length }} studies</span></summary>
+    {% include "_eval_archive.html" %}
+  </details>
+  {% endif %}
+</div>
+{% else %}
 <div class="wrap">
   <header class="doc-head ev-head ev-index-head">
     <h1 class="h1">{{ view.title }}</h1>
     <p class="sub">{{ view.intro }}</p>
     <p class="sub">{{ view.difference }} <a href="/board">See the Speed board</a>.</p>
   </header>
-
-  {% for s in view.main %}
-  <section class="ev-study" id="{{ 'hard-engineering' if s.id == 'scheduling' else s.id }}" aria-labelledby="{{ s.id }}-h">
-    <div class="ev-study-text">
-      {% if s.id == 'scheduling' %}<span id="scheduling"></span>{% endif %}
-      <p class="kicker">Main evaluation {{ loop.index }}</p>
-      <h2 id="{{ s.id }}-h"><a href="{{ s.path }}">{{ s.name }}</a></h2>
-      <p class="ev-question">{{ s.question }}</p>
-      <p class="ev-finding">{{ s.finding }}</p>
-      <dl class="ev-design">{% for x in s.design %}<div><dt>{{ x.label }}</dt><dd>{{ x.value }}</dd></div>{% endfor %}</dl>
-      <p><a class="act" href="{{ s.path }}">Read the study</a></p>
-    </div>
-    <figure class="ev-study-fig fig" aria-label="{{ s.name }}: tasks solved by each system" aria-describedby="{{ s.id }}-c">
-      {{ run_key(s.systems|map(attribute='run')|unique|list, true, false) }}
-      {{ forest({'systems': s.systems, 'ceiling': s.ceiling, 'name': s.name}, compact=true, id='ix-' ~ s.id) }}
-      <figcaption id="{{ s.id }}-c">Tasks solved out of {{ s.ceiling.tasks }}, with the 95% interval of each score.{% if s.max_line %} {{ s.max_line }}{% endif %}{% if s.caution %} {{ s.caution }}{% endif %}</figcaption>
-    </figure>
-  </section>
-  {% endfor %}
-
-  <section class="ev-support" id="supporting" aria-labelledby="supporting-h">
-    <h2 id="supporting-h">Supporting studies</h2>
-    <p class="prose">Shorter follow-ups to the main evaluations. Each has its own figures, methods, limits and data.</p>
-    <ul>{% for s in view.supporting %}
-      <li id="{{ s.id }}"><div><h3><a href="{{ s.path }}">{{ s.name }}</a></h3><p class="ev-sq">{{ s.question }}</p></div>
-        <div><p class="ev-sf">{{ s.finding }}</p>
-          <p class="ev-sm">{% for x in s.design if x.label in ('Tasks', 'Systems', 'Checkpoints', 'Clients', 'Conditions', 'Date') %}<span>{{ x.value }} {{ x.label|lower if x.label != 'Date' else '' }}</span>{% endfor %}</p></div></li>{% endfor %}
-    </ul>
-  </section>
-
-  <div class="ev-lower">
-    <section id="how-to-read" aria-labelledby="how-h">
-      <h2 id="how-h">How to read these</h2>
-      <dl class="def">{% for d in view.how_to_read %}<div><dt>{{ d.term }}</dt><dd>{{ d.text }}</dd></div>{% endfor %}</dl>
-    </section>
-    <section id="versions" aria-labelledby="ver-h">
-      <h2 id="ver-h">Versions and changes</h2>
-      <dl class="def ev-versions">{% for v in view.versions %}<div><dt>{{ v.date }}</dt><dd>{{ v.text }}</dd></div>{% endfor %}</dl>
-    </section>
-  </div>
+  {% include "_eval_archive.html" %}
 </div>
+{% endif %}
 {% endblock %}
