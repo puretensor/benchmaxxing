@@ -27,6 +27,7 @@
 }
 .rp *, .rp *::before, .rp *::after { box-sizing: border-box; }
 .rp [hidden] { display: none !important; }
+.rp canvas { max-width: 100%; }
 .rp :focus-visible { outline: 2px solid var(--rp-ink); outline-offset: 2px; }
 .rp p, .rp h3, .rp dl, .rp dd, .rp dt { margin: 0; }
 .rp button, .rp select {

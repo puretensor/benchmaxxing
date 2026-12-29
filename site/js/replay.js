@@ -885,7 +885,15 @@ export function mountReplay(el, opts = {}) {
   }
 
   /* ---- environment ------------------------------------------------------------------------------ */
-  const ro = new ResizeObserver(() => layout());
+  // layout() sets lane height. Defer writes so they cannot resize an observed element during delivery.
+  let resizeFrame = 0;
+  const ro = new ResizeObserver(() => {
+    if (resizeFrame || dead) return;
+    resizeFrame = requestAnimationFrame(() => {
+      resizeFrame = 0;
+      if (!dead) layout();
+    });
+  });
   ro.observe(dom.lanes); ro.observe(dom.wave);
   const io = capture ? null : new IntersectionObserver((es) => { visible = es[es.length - 1].isIntersecting; schedule(); maybeAuto(); });
   io?.observe(el);
@@ -949,7 +957,8 @@ export function mountReplay(el, opts = {}) {
   function destroy() {
     dead = true; seq++;
     abort?.abort(); cancelAnimationFrame(raf); cancelAnimationFrame(pending);
-    ro.disconnect(); io?.disconnect(); ioNear?.disconnect(); ioView?.disconnect(); mo.disconnect();
+    ro.disconnect(); cancelAnimationFrame(resizeFrame);
+    io?.disconnect(); ioNear?.disconnect(); ioView?.disconnect(); mo.disconnect();
     document.removeEventListener('visibilitychange', onVisibility);
     window.removeEventListener('resize', onResize);
     window.removeEventListener('beforeprint', onBeforePrint);
