@@ -39,7 +39,7 @@
 <div class="wrap rn">
 
   <div class="rn-head">
-    <nav class="crumb" aria-label="Breadcrumb"><a href="/board">Board</a> / <span aria-current="page">run {{ r.id }}</span></nav>
+    <nav class="crumb" aria-label="Breadcrumb"><a href="/board">Speed board</a> / <span aria-current="page">run {{ r.id }}</span></nav>
     <h1 class="rn-h1"><b>{{ r.model_name }}</b>{% if r.quant %} <span class="q">{{ r.quant }}</span>{% endif %}</h1>
     <p class="rn-sub">
       <span class="hw" title="{{ r.hardware_full }}">{{ r.hardware_text }}</span>
@@ -53,11 +53,15 @@
         {% if r.flags %}<span class="muted"> · reported {{ r.flags }} {{ 'time' if r.flags == 1 else 'times' }}</span>{% endif %}
       </p>
       <p class="acts">
-        <a class="act" href="{{ view.compare_url }}">Compare with other runs</a>
-        <a class="act" href="{{ view.downloads.bundle }}" download="{{ view.downloads.bundle_name }}">Download the bundle</a>
+        <a class="btn" href="{{ view.compare_url }}">Compare runs</a>
+        <a class="btn btn-quiet" href="{{ view.downloads.bundle }}" download="{{ view.downloads.bundle_name }}">Download bundle</a>
       </p>
     </div>
   </div>
+
+  <nav class="rn-links" aria-label="Run sections">
+    <a href="#run-top">Performance</a><a href="#replay-h">Replay</a><a href="#loads">Every load</a><a href="#setup-h">Setup</a><a href="#checks">Checks</a>
+  </nav>
 
   {% if flagged %}
   <section class="rn-flag" aria-labelledby="flag-h">
@@ -78,6 +82,9 @@
   {% endif %}
 
   <div id="run-top" data-morph>
+    <div class="rn-ruler">
+      {{ run_ruler(view) }}
+    </div>
     {% if sel %}
     {% set rk = sel.rank %}
     {% set m = sel.metrics %}
@@ -94,17 +101,14 @@
     </section>
 
     {{ readings([
-      {'key': 'agg_tps', 'name': 'in total, all agents', 'value': tps(m.agg_tps), 'unit': 'tok/s' if m.agg_tps is not none else '', 'sub': none, 'url': '#c-agg', 'active': true},
-      {'key': 'per_agent_tps', 'name': 'for each agent', 'value': tps(m.per_agent_tps), 'unit': 'tok/s' if m.per_agent_tps is not none else '', 'sub': none, 'url': '#c-per', 'active': false},
-      {'key': 'ttft', 'name': 'to the first token', 'value': ((t * 1000)|round|int|num if t < 1 else t|num(1 if t >= 10 else 2)) if t is not none else '–', 'unit': ('ms' if t < 1 else 's') if t is not none else '', 'sub': ('90% within ' ~ ttft(p90)) if p90 is not none else none, 'url': '#c-ttft', 'active': false}
+      {'key': 'agg_tps', 'name': 'Total throughput', 'value': tps(m.agg_tps), 'unit': 'tok/s' if m.agg_tps is not none else '', 'sub': none, 'url': '#c-agg', 'active': true},
+      {'key': 'per_agent_tps', 'name': 'Per agent', 'value': tps(m.per_agent_tps), 'unit': 'tok/s' if m.per_agent_tps is not none else '', 'sub': none, 'url': '#c-per', 'active': false},
+      {'key': 'ttft', 'name': 'Time to first token', 'value': ((t * 1000)|round|int|num if t < 1 else t|num(1 if t >= 10 else 2)) if t is not none else '–', 'unit': ('ms' if t < 1 else 's') if t is not none else '', 'sub': ('90% within ' ~ ttft(p90)) if p90 is not none else none, 'url': '#c-ttft', 'active': false}
     ], 'The three readings at this load') }}
     {% set more = {'peak_prefill_tps': 'Input read', 'tok_per_joule': 'Per joule', 'avg_power_w': 'GPU power', 'wall_s': 'Wall time', 'generated': 'Tokens written'} %}
     <dl class="rn-detail" aria-label="More figures at this load">{% for h in view.headline if h.key in more and h.value is not none %}<div><dt>{{ more[h.key] }}</dt><dd>{{ h.text_with_unit }}</dd></div>{% endfor %}</dl>
     {% endif %}
 
-    <div class="rn-ruler">
-      {{ run_ruler(view) }}
-    </div>
 
     {% set at = ((sel.agents - 1) / 63)|round(4) if sel and sel.kind == 'agents' else 1 %}
     <section class="rn-curves" aria-labelledby="curves-h">
@@ -123,7 +127,7 @@
           {{ scale_chart(sc.ttft_median_s, 'c-ttft', compact=true, end='value', at=at_agents, x_labels=true, title='Median seconds to the first token against agents, log scale') }}
         </div>
       </div>
-      <p class="sc-cap rn-cap">Agents at once along the bottom. This run is the heavy line; the lighter lines are up to {{ view.neighbours|length }} other {{ 'run' if view.neighbours|length == 1 else 'runs' }} ranked nearest on the board{% if sel and sel.kind == 'agents' %}, and the orange line marks this load{% endif %}. Each agent and first token are on a log scale. A line breaks where a load was not run.{% if sel and sel.kind == 'context' %} The long-prompt loads are single points and are not on these curves; their numbers are in the table below.{% endif %}</p>
+      <p class="sc-cap rn-cap">Agents at once along the bottom. This run is the heavy line; the lighter lines are up to {{ view.neighbours|length }} other {{ 'run' if view.neighbours|length == 1 else 'runs' }} ranked nearest on the board{% if sel and sel.kind == 'agents' %}, and the vertical line marks this load{% endif %}. Each agent and first token are on a log scale. A line breaks where a load was not run.{% if sel and sel.kind == 'context' %} The long-prompt loads are single points and are not on these curves; their numbers are in the table below.{% endif %}</p>
     </section>
   </div>
 
@@ -139,7 +143,7 @@
     {% set have = {} %}{% set miss = {} %}
     {% for s in view.scenes %}{% set _ = have.update({s.id: s}) %}{% endfor %}
     {% for s in view.missing_scenes %}{% set _ = miss.update({s.id: s}) %}{% endfor %}
-    <div class="table-wrap">
+    <div class="table-wrap" tabindex="0" role="region" aria-labelledby="loads-h">
       <table class="tbl rn-tbl">
         <thead>
           <tr>
@@ -231,7 +235,7 @@
     <p class="rn-lede"><b>{{ ck.passed }} of {{ ck.total }}</b> checks passed. {% if flagged %}The failed ones are filled in below and listed at the top of the page.{% else %}Each load is checked on its own; a cell shows whether it passed.{% endif %} <a href="/method#checks">What each check means</a></p>
 
 
-    <div class="table-wrap mx-wrap">
+    <div class="table-wrap mx-wrap" tabindex="0" role="region" aria-labelledby="checks-h">
       <table class="mx" id="mx" data-cur="{{ sel.id if sel else '' }}">
         <caption class="sr">Checks by load. Columns are the loads: the number of agents at once, then the long-prompt loads. A tick means passed, a cross means failed, a dash means the check does not apply.</caption>
         <thead>

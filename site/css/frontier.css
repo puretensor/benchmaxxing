@@ -1,17 +1,5 @@
 /* The Frontier explorer. The site shell and archive share its colour scheme. */
 @layer pages {
-  :root {
-    --bg:#f5f6fa; --ink:#131d34; --ink2:#39455e; --mute:#56637b; --line:#dce2ec;
-    --hover:#f4f6fb; --paper:#fff; --selected:#eef2ff; --indigo:#4f58df; --teal:#099e88;
-    --accent:var(--indigo); --accent-ink:#393dcc; --teal-ink:#027665; --top:#fff;
-    --edge:0 2px 3px #22356804,0 6px 20px #22356803;
-  }
-  :root[data-theme=dark] {
-    --bg:#0e1421; --ink:#edf1ff; --ink2:#ccd6ec; --mute:#aab6ce; --line:#303b50;
-    --hover:#202c42; --paper:#182133; --selected:#273451; --indigo:#9096ff; --teal:#46d4b9;
-    --accent:var(--indigo); --accent-ink:#b7bbff; --teal-ink:#61e7c9; --top:#11192a;
-  }
-  .top { background:var(--top) }
   .frontier { padding-bottom:64px; --pad:26px; --radius:16px; --gap:20px }
   .fr-intro,.fr-links,.fr-meta,.fr-title,.fr-switch,.fr-key,.fr-key-item,.fr-context,.fr-scale,
   .fr-score,.fr-ci,.fr-drawer summary,.fr-selectors label { display:flex; align-items:center }

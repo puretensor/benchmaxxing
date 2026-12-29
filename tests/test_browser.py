@@ -94,3 +94,10 @@ def test_larger_text_does_not_push_the_page_sideways(seen):
     assert over and all(v <= 0 for v in over.values()), over
     assert seen["menu_inside_320"] and seen["menu_inside_390"]
     assert seen["errors"] == []
+
+
+def test_speed_dashboard_control_state(seen):
+    assert seen["search_focus"] == [True, True, True]
+    assert seen["pinned"] == "alphatwo"
+    assert seen["speed_sort"] == "per_agent_tps"
+    assert seen["curve"] and seen["mobile_pick"]

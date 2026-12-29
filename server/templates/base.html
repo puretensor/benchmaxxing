@@ -25,18 +25,19 @@
 {% if not capture %}
 <a class="skip" href="#main">Skip to the content</a>
 <header class="top">
+  {% set section = 'board' if page.nav in ('run', 'compare') else page.nav %}
   <div class="wrap bar">
     <a class="mark" href="/" aria-label="Benchmaxxing, home">
       <svg class="mark-ticks" viewBox="0 0 96 8" preserveAspectRatio="none" aria-hidden="true">{% for i in range(0, 25) %}<line x1="{{ i * 4 }}" x2="{{ i * 4 }}" y1="{{ 0 if i in (0, 4, 8, 16, 24) else 4 }}" y2="8"/>{% endfor %}</svg>
       <span class="mark-name">Benchmaxxing</span>
     </a>
     <nav class="main-nav" aria-label="Main">
-      <ul>{% for text, url, key in nav %}<li><a href="{{ url }}"{% if key and (page.nav == key or (key == 'board' and page.nav == 'run')) %} aria-current="page"{% endif %}>{{ text }}</a></li>{% endfor %}</ul>
+      <ul>{% for text, url, key in nav %}<li><a href="{{ url }}"{% if key and section == key %} aria-current="page"{% endif %}>{{ text }}</a></li>{% endfor %}</ul>
     </nav>
     <button class="menu-btn" type="button" popovertarget="site-menu" aria-label="Menu">Menu</button>
     <button class="theme-btn" type="button" data-theme-toggle hidden>Dark</button>
     <div id="site-menu" class="menu" popover>
-      <ul>{% for text, url, key in nav %}<li><a href="{{ url }}"{% if key and page.nav == key %} aria-current="page"{% endif %}>{{ text }}</a></li>{% endfor %}</ul>
+      <ul>{% for text, url, key in nav %}<li><a href="{{ url }}"{% if key and section == key %} aria-current="page"{% endif %}>{{ text }}</a></li>{% endfor %}</ul>
     </div>
   </div>
 </header>

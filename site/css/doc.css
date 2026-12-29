@@ -89,3 +89,64 @@
     .toc{display:none}.doc{display:block}
   }
 }
+
+/* Shared reading and navigation surfaces for the Speed board guides. */
+@layer pages {
+  .speed-doc { --guide-pad:clamp(18px,2.2vw,30px); --guide-gap:20px; padding-bottom:42px; overflow-wrap:anywhere }
+  .speed-doc :is(.doc-head,.pagehead) { padding:42px 0 28px; border-bottom:1px solid var(--line) }
+  .speed-doc h1 { max-width:25ch; font-size:clamp(2.4rem,4.4vw,3.8rem); font-weight:730; letter-spacing:-.055em; line-height:1.05 }
+  .speed-doc .doc-head .h1 { max-width:26ch }
+  .speed-doc :is(.doc-head,.pagehead) .sub { margin-top:12px; max-width:78ch; font-size:1.1rem; line-height:1.45; color:var(--mute) }
+  .speed-doc .doc { grid-template-columns:clamp(220px,22vw,268px) minmax(0,1fr); gap:var(--guide-gap); margin-top:24px }
+  .speed-doc .toc { padding:12px; border:1px solid var(--line); background:var(--paper); border-radius:16px; box-shadow:var(--edge) }
+  .speed-doc .toc-h { padding:8px 12px 12px; border:0; text-transform:uppercase; letter-spacing:.06em; font:.75rem/1.45 var(--mono) }
+  .speed-doc .toc ol { gap:4px; border:0 }
+  .speed-doc .toc a { display:flex; align-items:center; padding:11px 12px; min-height:44px; border:0; border-radius:9px; font-weight:560 }
+  .speed-doc .toc a:hover { background:var(--hover) }
+  .speed-doc .toc a[aria-current] { color:var(--accent-ink); background:var(--selected); font-weight:650 }
+  .speed-doc .toc a[aria-current]::before { inset:11px auto 11px 0; width:3px; height:auto; border-radius:3px }
+  .speed-doc .doc-body { max-width:none }
+  .speed-doc :is(.doc-body>section,.step,.clean) { padding:var(--guide-pad); border-radius:16px; border:1px solid var(--line); background:var(--paper); box-shadow:var(--edge); scroll-margin-top:8px }
+  .speed-doc .doc-body>section+section { margin-top:var(--guide-gap) }
+  .speed-doc h2 { font-size:1.45rem; font-weight:690; line-height:1.2; letter-spacing:-.035em }
+  .speed-doc h2 .ver { display:inline-block; padding:4px 7px; border-radius:5px; background:var(--selected); color:var(--accent-ink); font:.78rem/1.35 var(--mono); vertical-align:middle }
+  .speed-doc .prose { color:var(--ink2); line-height:1.6 }
+  .speed-doc h3 { font-size:1.12rem; color:var(--ink); font-weight:650 }
+  .speed-doc :is(.def,.facts) { border-color:var(--line) }
+  .speed-doc :is(.def,.facts)>div:last-child { border:0 }
+  .speed-doc .mt thead th { color:var(--ink2); background:var(--hover); font-weight:600; border:0 }
+  .speed-doc .mt thead th:first-child { border-radius:8px 0 0 8px }
+  .speed-doc .mt thead th:last-child { border-radius:0 8px 8px 0 }
+  .speed-doc .mt tbody tr:hover { background:var(--hover) }
+  .speed-doc .mt .c-scene a { color:var(--accent-ink); display:inline-block; text-underline-offset:4px; text-decoration-color:var(--accent-ink) }
+  .speed-doc .mt .c-scene a:hover { color:var(--ink) }
+  .speed-doc .end { margin-top:24px; font-size:.95rem }
+  @media (min-width:720px) {
+    .speed-doc .mt :is(td,th):first-child { padding-left:12px }
+    .speed-doc .mt :is(td,th):last-child { padding-right:12px }
+  }
+  @media (max-width:899px) {
+    .speed-doc { --guide-gap:16px }
+    .speed-doc .doc { grid-template-columns:minmax(0,1fr); margin-top:var(--guide-gap) }
+    .speed-doc .toc { position:static; margin:0; padding:8px }
+    .speed-doc .toc ol { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) }
+    .speed-doc .toc-h { padding-bottom:6px }
+    .speed-doc .toc a { padding:8px 10px; font-size:.9rem }
+    .speed-doc :is(.doc-head,.pagehead) { padding:30px 0 20px }
+    .speed-doc :is(.doc-head,.pagehead) .sub { font-size:1rem }
+  }
+  @media (max-width:570px) {
+    .speed-doc { --guide-pad:15px; --guide-gap:14px; --gutter:14px }
+    .speed-doc h1 { font-size:clamp(2.05rem,9.5vw,2.95rem) }
+    .speed-doc h2 { font-size:1.25rem }
+    .speed-doc .mt tbody tr { grid-template-columns:1fr 1.5fr 1fr; gap:4px 6px }
+    .speed-doc .mt td.num { white-space:normal; font-size:.85rem }
+    .speed-doc .mt td.num::before { font-size:.75rem }
+    .speed-doc .facts>div { grid-template-columns:minmax(0,1fr) }
+    .speed-doc .toc a { font-size:.855rem }
+  }
+  @media print {
+    .speed-doc .doc { display:block }
+    .speed-doc :is(.doc-body>section,.step,.clean) { box-shadow:none; padding:0; border:0 }
+  }
+}

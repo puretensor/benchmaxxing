@@ -5,15 +5,24 @@
 {% set tool = view.tool %}
 {% set st = {} %}{% for s in view.steps %}{% set _ = st.update({s.id: s}) %}{% endfor %}
 {% set chosen = b.scenes %}
-{% block head %}<link rel="stylesheet" href="{{ asset('css/submit.css') }}">{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ asset('css/doc.css') }}"><link rel="stylesheet" href="{{ asset('css/submit.css') }}">{% endblock %}
 
 {% block main %}
-<div class="wrap">
+<div class="wrap speed-doc">
   <div class="pagehead">
     <h1>Submit a run</h1>
     <p class="sub">{{ view.intro }}</p>
   </div>
 
+  <div class="doc">
+    <nav class="toc" aria-label="Contents">
+      <p class="toc-h">On this page</p>
+      <ol>
+        {% for item in (st.key, st.tool, st.run) %}<li><a href="#{{ item.id }}">{{ item.title }}</a></li>{% endfor %}
+        <li><a href="#clean">Getting a clean run</a></li>
+      </ol>
+    </nav>
+    <div class="submit-body">
   <ol class="steps">
 
     {# ---------------------------------------------------------------- 1 key #}
@@ -162,7 +171,9 @@
       <p class="stuck">Stuck, or something looks wrong? Open an issue on <a href="{{ view.issues_url }}">GitHub</a>. The tool, site and server are all there, MIT licensed.</p>
     </div>
   </section>
+    </div>
+  </div>
 </div>
 {% endblock %}
 
-{% block scripts %}<script type="module" src="{{ asset('js/submit.js') }}"></script>{% endblock %}
+{% block scripts %}<script type="module" src="{{ asset('js/doc.js') }}"></script><script type="module" src="{{ asset('js/submit.js') }}"></script>{% endblock %}
