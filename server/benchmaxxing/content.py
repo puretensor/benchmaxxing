@@ -15,6 +15,11 @@ SUITE_TEXT = {
                "text": ("Sixteen engineering problems (an LRU cache with TTL, a token-bucket limiter, an RFC 4180 CSV parser, "
                         "an interval tree, a cron parser and more), each in Python, Rust, Go and TypeScript, so up to 64 "
                         "different tasks. The output cap is 1,100 tokens and nearly every agent writes all of it.")},
+    "high": {"title": "High-concurrency scenes (c128 to c1024, optional)",
+             "text": ("For DP/EP and high-batch engines that scale past 64 slots, optional scenes c128, c256, c512 and c1024 "
+                      "pair the 64 base tasks with 16 engineering variants (1,024 distinct cold prompts) and scaled output caps "
+                      "(550, 300, 180 and 120 tokens) so a full run stays compact while sustaining a 5+ second burst for power "
+                      "integration. Run them with bmx.py --scenes high or --scenes all.")},
     "context": {"title": "Context scenes (ctx32k, ctx128k)",
                 "text": ("Code reviews over slices of a fixed corpus: 2.4 MB of the CPython 3.12 standard library (PSF "
                          "licence), downloadable and hash-checked. The slices are fixed in characters, so every model reads "
@@ -94,6 +99,7 @@ CANNOT = ("Nothing run on your own hardware can be proven from the outside. A de
 ENGINES = [  # value of --engine (empty: let the tool detect it), label
     {"id": "", "label": "Detect it"}, {"id": "vllm", "label": "vLLM"}, {"id": "sglang", "label": "SGLang"},
     {"id": "llama.cpp", "label": "llama.cpp"}, {"id": "trtllm", "label": "TensorRT-LLM"}, {"id": "flare", "label": "Flare"},
+    {"id": "ember", "label": "Ember"},
 ]
 
 SUBMIT_INTRO = ("Any OpenAI-compatible streaming server works: vLLM, SGLang, llama.cpp, TensorRT-LLM, Flare, your own. "

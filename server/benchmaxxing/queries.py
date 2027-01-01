@@ -203,11 +203,12 @@ def run_head(run):
             "gpu_name": run["gpu_name"], "gpu_count": run["gpu_count"], "label": run_label(run)}
 
 
-def curve_of(run):
-    """The run's whole curve: one entry per suite scene, in suite order. A scene the run lacks is present=False with
-    empty metrics; never filled in."""
+def curve_of(run, scenes=None):
+    """The run's curve over `scenes` (default: core scenes plus any high-concurrency scenes the run includes), in suite
+    order. A scene the run lacks is present=False with empty metrics; never filled in."""
+    order = scenes if scenes is not None else su.visible_scenes(run["scenes"])
     out = []
-    for sid in su.SCENE_ORDER:
+    for sid in order:
         e = run["scenes"].get(sid)
         m = e["metrics"] if e else {}
         out.append({"scene": sid, "short": su.SCENE_SHORT[sid], "agents": su.SCENES[sid]["streams"], "present": bool(e),
@@ -322,6 +323,11 @@ def board_view(data, scene=DEFAULT_SCENE, sort=DEFAULT_SORT, filters=None, best=
         flt = {k: ("" if k == skip else v) for k, v in f.items()}
         return sorted_scene_rows(data, sc, flt["model"], flt["gpu"], flt["engine"], flt["status"], sort, best, text)
 
+    present_high = {s for s in su.HIGH_SCENES if data.scene_rows[s]}
+    visible = su.visible_scenes(present_high, selected=scene)
+    agent_scenes = [s for s in visible if "ctx_chars" not in su.SCENES[s]]
+    max_agents = max(su.SCENES[s]["streams"] for s in agent_scenes)
+
     rows = matching(scene)
     key = api_sort_key(sort)
     higher = fmt.METRIC_FORMATS[key][3]
@@ -343,8 +349,8 @@ def board_view(data, scene=DEFAULT_SCENE, sort=DEFAULT_SORT, filters=None, best=
                   "url": "/run/%s?scene=%s" % (run["id"], scene), "compare_url": "/compare?runs=" + run["id"],
                   "runs_in_setup": setups_in.get(setup_key(run), 1),
                   "scenes_present": [s for s in su.SCENE_ORDER if s in run["scenes"]],
-                  "scenes_missing": [s for s in su.SCENE_ORDER if s not in run["scenes"]],
-                  "curve": curve_of(run), "series": i, "short_label": shorts.get(run["id"], model_parts(run["hf_id"])[1])})
+                  "scenes_missing": [s for s in visible if s not in run["scenes"]],
+                  "curve": curve_of(run, visible), "series": i, "short_label": shorts.get(run["id"], model_parts(run["hf_id"])[1])})
         out_rows.append(d)
     state = dict(sort=sort, model=f["model"], gpu=f["gpu"], engine=f["engine"], verified=f["status"] == "verified",
                  best=best, q=q, m=chart_metric)
@@ -361,7 +367,7 @@ def board_view(data, scene=DEFAULT_SCENE, sort=DEFAULT_SORT, filters=None, best=
                                 "url": url(**{fkey: "" if f[fkey] == v else v})} for v in data.facet_values(field)),
                               key=lambda o: (-o["count"], o["value"]))
     scenes = []
-    for sid in su.SCENE_ORDER:
+    for sid in visible:
         n = len(matching(sid))
         scenes.append({**su.scene_info(sid), "count": n, "active": sid == scene, "url": url(scene=sid)})
     sorts = [{"key": k, "label": SORT_LABELS[k], "active": k == sort, "url": url(sort=k)} for k in SORT_ORDER]
@@ -370,7 +376,9 @@ def board_view(data, scene=DEFAULT_SCENE, sort=DEFAULT_SORT, filters=None, best=
         top = out_rows[0]
         leader = {"run_id": top["id"], "label": top["label"], "scene": scene, "agents": su.SCENES[scene]["streams"],
                   "url": top["url"], "trace_url": "/api/runs/%s/trace/%s" % (top["id"], scene)}
-    return {"scene": su.scene_info(scene), "scenes": scenes, "sort": {"key": sort, "label": SORT_LABELS[sort], "field": key,
+    return {"scene": su.scene_info(scene), "scenes": scenes, "agent_scenes": agent_scenes,
+            "agent_scene_count": len(agent_scenes), "max_agents": max_agents,
+            "sort": {"key": sort, "label": SORT_LABELS[sort], "field": key,
             "higher_is_better": higher, "options": sorts},
             "filters": {**f, "verified": f["status"] == "verified", "best": best, "q": q}, "facets": facets,
             "totals": {"runs": len(data.runs), "submitters": data.submitters, "tokens": data.tokens,
@@ -427,7 +435,7 @@ def reproduce_command(meta, scenes):
     eng = ((meta.get("engine") or {}).get("name") or "").strip()
     if eng and eng != "unknown":   # a server that is not detected would otherwise be recorded as "unknown"
         parts += ["--engine", eng]
-    if scenes and list(scenes) != su.SCENE_ORDER:
+    if scenes and list(scenes) != su.CORE_SCENES:
         parts += ["--scenes", ",".join(scenes)]
     if not meta.get("gpu_local") and g:
         parts += ["--gpu-name", g[0].get("name") or "", "--gpu-count", str(len(g))]
@@ -494,12 +502,17 @@ def run_view(data, conn, rid, scene=None):
     head = run_head(run)
     sys_ = meta.get("system") or {}
     shorts = short_labels([run] + [r for _, _, r in pick])
+    ruler_scenes = su.visible_scenes(present, selected=scene)
+    series_scenes = set(present) | {sid for _, _, r in pick for sid in r["scenes"]}
+    chart_agent_scenes = [s for s in su.visible_scenes(series_scenes, selected=scene) if "ctx_chars" not in su.SCENES[s]]
     return {
         "run": {**head, "flags": flags, "meta": meta, "model": meta.get("model"), "engine_info": meta.get("engine"),
                 "system": sys_, "tool": meta.get("tool"), "gpu_local": meta.get("gpu_local"),
                 "server_command": (meta.get("engine") or {}).get("command"), "notes": (meta.get("engine") or {}).get("notes"),
                 "reproduce_command": reproduce_command(meta, present)},
-        "scene": su.scene_info(scene), "scenes": scenes, "missing_scenes": [su.scene_info(s) for s in su.SCENE_ORDER if s not in run["scenes"]],
+        "scene": su.scene_info(scene), "scenes": scenes, "ruler_scenes": ruler_scenes,
+        "chart_agent_scenes": chart_agent_scenes, "max_agents": max(su.SCENES[s]["streams"] for s in chart_agent_scenes),
+        "missing_scenes": [su.scene_info(s) for s in su.CORE_SCENES if s not in run["scenes"]],
         "headline": headline, "ranks": ranks, "setup_best": setup_best, "curve": curve_of(run), "neighbours": neighbours,
         "chart_series": [{"series": 0, "run_id": rid, "label": shorts[rid], "title": head["label"], "is_self": True,
                           "curve": curve_of(run)}] +
@@ -601,9 +614,12 @@ def compare_view(data, conn, ids):
         scenes.append({**su.scene_info(sid), "rows": rows, "present": [sid in r["scenes"] for r in runs],
                        "statuses": [r["scenes"][sid]["status"] if sid in r["scenes"] else None for r in runs]})
     choices, pairs = compare_choices(data)
+    cmp_present = {sid for r in runs for sid in r["scenes"]}
+    chart_agent_scenes = [s for s in su.visible_scenes(cmp_present) if "ctx_chars" not in su.SCENES[s]]
     return {"runs": heads, "missing": missing, "truncated": truncated, "max": COMPARE_MAX, "count": len(heads),
             "choices": [c for c in choices if c["id"] not in {h["id"] for h in heads}], "pairs": pairs,
             "setup_rows": setup_rows, "scenes": scenes, "empty": not heads,
+            "chart_agent_scenes": chart_agent_scenes, "max_agents": max(su.SCENES[s]["streams"] for s in chart_agent_scenes),
             "chart_series": [{"series": h["series"], "run_id": h["id"], "label": h["short_label"], "title": h["label"],
                               "curve": h["curve"]} for h in heads],
             "url": "/compare?runs=" + ",".join(h["id"] for h in heads),
@@ -627,14 +643,14 @@ def method_view(suite, settings):
     soft = []
     for c in content.SOFT_CHECKS:
         soft.append({k: c[k] for k in ("id", "name", "short", "text")} | {"multi_agent_only": c.get("multi_agent_only", False)})
-    n_multi = sum(1 for s in su.SCENE_ORDER if su.SCENES[s]["streams"] > 1)
+    n_multi = sum(1 for s in su.CORE_SCENES if su.SCENES[s]["streams"] > 1)
     per_scene = len(content.SOFT_CHECKS)
     return {
         "intro": content.METHOD_INTRO, "suite": suite_block(suite), "suite_text": content.SUITE_TEXT,
         "metrics": content.METRICS, "checks_intro": content.CHECKS_INTRO,
         "hard_checks": content.HARD_CHECKS, "soft_checks": soft, "cannot": content.CANNOT,
         "check_counts": {"per_scene": per_scene, "per_single_agent_scene": per_scene - 1,
-                         "total": n_multi * per_scene + (len(su.SCENE_ORDER) - n_multi) * (per_scene - 1)},
+                         "total": n_multi * per_scene + (len(su.CORE_SCENES) - n_multi) * (per_scene - 1)},
         "limits": limits_block(settings),
         "contents": [{"id": "suite", "title": "The suite"}, {"id": "metrics", "title": "What each number means"},
                      {"id": "checks", "title": "What the server checks"}, {"id": "limits", "title": "What checks can't do"}],
@@ -644,7 +660,7 @@ def method_view(suite, settings):
 
 def parse_scene_list(s, default=None):
     out = [x for x in (s or "").split(",") if x in su.SCENES]
-    return [x for x in su.SCENE_ORDER if x in out] or (default if default is not None else list(su.SCENE_ORDER))
+    return [x for x in su.SCENE_ORDER if x in out] or (default if default is not None else list(su.CORE_SCENES))
 
 
 def submit_command(base="http://127.0.0.1:8000", hf_id="", quant="", scenes=None, engine="", command="", gpu_name="",
@@ -668,14 +684,14 @@ def submit_command(base="http://127.0.0.1:8000", hf_id="", quant="", scenes=None
         flag("--gpu-count", gpu_count or 1)
         if vram_gb:
             flag("--vram-gb", vram_gb)
-    if scenes and list(scenes) != su.SCENE_ORDER:
+    if scenes and list(scenes) != su.CORE_SCENES:
         flag("--scenes", ",".join(scenes))
     p.append("--submit")
     return "export BMX_KEY=bmx_...\n" + " ".join(shlex.quote(x) for x in p)
 
 
 def submit_view(suite, settings, builder=None):
-    b = {"base": "http://127.0.0.1:8000", "hf_id": "", "quant": "", "scenes": list(su.SCENE_ORDER), "engine": "",
+    b = {"base": "http://127.0.0.1:8000", "hf_id": "", "quant": "", "scenes": list(su.CORE_SCENES), "engine": "",
          "command": "", "gpu_name": "", "gpu_count": 0, "vram_gb": 0}
     b.update(builder or {})
     info = suite.info()
@@ -692,6 +708,7 @@ def submit_view(suite, settings, builder=None):
                                                                               "gpu_name", "gpu_count", "vram_gb")},
                                                        scenes=b["scenes"]),
                         "quick_text": submit_command(scenes=["c1", "c8", "c64"], hf_id="ORG/MODEL"),
+                        "high_text": "export BMX_KEY=bmx_...\npython3 bmx.py run --base http://127.0.0.1:8000 --hf-id ORG/MODEL --scenes high --submit",
                         "remote_text": submit_command(base="https://my-box:8000", gpu_name="RTX 5090", gpu_count=2, vram_gb=32)},
             "notes": content.CLEAN_RUN_NOTES, "limits": limits_block(settings), "api_examples": content.API_EXAMPLES,
             "issues_url": content.ISSUES_URL, "repo_url": content.REPO_URL}

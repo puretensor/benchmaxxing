@@ -2,7 +2,7 @@
 // ink, its values at every load appear in the readout line above the chart. The server draws everything; this only
 // toggles classes and writes text.
 
-const AGENTS = [1, 8, 16, 32, 64];
+const DEFAULT_AGENTS = [1, 8, 16, 32, 64];
 const nf = (v, d = 0) => v.toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d });
 const FORMAT = {
   agg_tps: (v) => nf(v, v >= 100 ? 0 : 1),
@@ -45,9 +45,10 @@ export function initChart(host) {
     const name = document.createElement('b');
     name.textContent = ser.dataset.name;
     out.append(name, Object.assign(document.createElement('span'), { className: 'at-l', textContent: UNIT[metric] || '' }));
-    for (const a of AGENTS) {
+    const agents = [...fig.querySelectorAll('.sc-svg.lin .gx[data-at]')].map((g) => Number(g.dataset.at)).filter((n) => Number.isFinite(n));
+    for (const a of (agents.length ? agents : DEFAULT_AGENTS)) {
       const wrap = document.createElement('span');
-      const l = Object.assign(document.createElement('span'), { className: 'at-l' + (a === curAgents ? ' on' : ''), textContent: `${a} ` });
+      const l = Object.assign(document.createElement('span'), { className: 'at-l' + (a === curAgents ? ' on' : ''), textContent: a >= 1000 ? `${Math.round(a / 1000)}K ` : `${a} ` });
       const v = Object.assign(document.createElement('span'), { className: 'v', textContent: a in pts ? FORMAT[metric](pts[a]) : metric.startsWith('itl_') ? 'N/A' : 'not run' });
       wrap.append(l, v);
       out.append(wrap);

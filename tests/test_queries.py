@@ -67,7 +67,7 @@ def test_filters_search_and_facets_with_counts(board):
 def test_load_control_counts_and_urls(board):
     v = queries.board_view(board, "c8", sort="per_agent_tps", filters={"gpu": "G1"}, q="x")
     byid = {s["id"]: s for s in v["scenes"]}
-    assert [s["id"] for s in v["scenes"]] == su.SCENE_ORDER
+    assert [s["id"] for s in v["scenes"]] == su.CORE_SCENES
     assert byid["c8"]["active"] and byid["c64"]["url"] == "/board?sort=per_agent_tps&gpu=G1&q=x"
     v = queries.board_view(board, "c64", filters={"gpu": "G1"})
     assert {s["id"]: s["count"] for s in v["scenes"]} == {"c1": 1, "c8": 1, "c16": 0, "c32": 0, "c64": 1, "ctx32k": 0, "ctx128k": 0}
@@ -80,7 +80,7 @@ def test_curves_have_gaps_not_interpolation(board):
     pres = {c["scene"]: c["present"] for c in row["curve"]}
     assert pres == {"c1": True, "c8": False, "c16": False, "c32": True, "c64": True, "ctx32k": False, "ctx128k": True}
     assert row["curve"][1]["agg_tps"] is None and row["scenes_missing"] == ["c8", "c16", "ctx32k"]
-    assert [c["scene"] for c in row["curve"]] == su.SCENE_ORDER
+    assert [c["scene"] for c in row["curve"]] == su.CORE_SCENES
 
 
 def test_chart_series_are_the_leaders(board):

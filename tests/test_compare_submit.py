@@ -146,6 +146,7 @@ def test_js_builder_writes_the_same_command_as_the_server(tmp_path):
         states.append(dict(base="https://box:8000/x", hf_id="o/m", quant="FP8", engine="flare", command=v, gpu_name=v,
                            gpu_count=3, vram_gb=96, scenes=["c1", "c32", "ctx128k"]))
     states += [dict(), dict(hf_id="a/b"), dict(gpu_name="G"), dict(scenes=["c1", "c8", "c16", "c32", "c64", "ctx32k", "ctx128k"]),
+               dict(scenes=["c1", "c64", "c128", "c256", "c512", "c1024"], engine="ember"),
                dict(scenes=["c64"], quant="Q4_K_M", engine="llama.cpp"), dict(quant="-x", gpu_name="-y", gpu_count=0)]
     stub = tmp_path / "run.mjs"
     stub.write_text("""
@@ -163,5 +164,5 @@ console.log(JSON.stringify(states.map((s) => m.buildCommand(s))));
     assert p.returncode == 0, p.stderr
     got = json.loads(p.stdout)
     for s, text in zip(states, got):
-        want = queries.submit_command(**{**dict(scenes=list(queries.su.SCENE_ORDER)), **s})
+        want = queries.submit_command(**{**dict(scenes=list(queries.su.CORE_SCENES)), **s})
         assert text == want, (s, text, want)

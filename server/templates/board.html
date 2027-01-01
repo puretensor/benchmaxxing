@@ -54,7 +54,7 @@
   {% set metrics = {'agg_tps': 'Total throughput', 'per_agent_tps': 'Per agent', 'ttft': 'First token', 'efficiency': 'Energy efficiency', 'itl_p95_ms': 'Inter-token P95', 'itl_p99_ms': 'Inter-token P99'} %}
   {% set ranking = {'per_agent_tps': 'throughput per agent', 'ttft': 'time to first token', 'itl_p95_ms': 'P95 inter-token latency', 'itl_p99_ms': 'P99 inter-token latency'}.get(sk, metrics[sk]|lower) %}
   {% set units = {'agg_tps': 'tokens/s', 'per_agent_tps': 'tokens/s per agent', 'ttft_median_s': 'seconds', 'tok_per_joule': 'tokens/J', 'itl_p95_ms': 'milliseconds', 'itl_p99_ms': 'milliseconds'} %}
-  {% set load = sc.title if sc.kind == 'context' else sc.agents ~ (' agent' if sc.agents == 1 else ' agents') %}
+  {% set load = sc.title if sc.kind == 'context' else (sc.agents|num) ~ (' agent' if sc.agents == 1 else ' agents') %}
   <header class="speed-head">
     <div>
       <div class="speed-meta"><span>Inference</span><span>{{ site_stats.runs|num }} {{ 'run' if site_stats.runs == 1 else 'runs' }}</span></div>
@@ -92,7 +92,7 @@
         </label>
       </div>
       <div class="speed-key">
-        <span>{{ units[cm] }}{% if sc.kind == 'agents' and board_chart.linear.domain.y_kind == 'log' %} · log scale{% endif %}</span>
+        <span>{{ units[cm] }}{% if sc.kind == 'agents' and board_chart.linear.domain.y_kind == 'log' %} · log scale{% endif %}{% if sc.kind == 'agents' and board_chart.linear.domain.x_kind == 'log2' %} · log x-axis{% endif %}</span>
         <span>{{ 'Lower is better' if cm == 'ttft_median_s' or cm in itl_keys else 'Higher is better' }}</span>
       </div>
       {% set plotted = view.rows|rejectattr('metrics.' ~ cm, 'none')|list if cm in itl_keys else view.rows %}
@@ -208,7 +208,7 @@
           {% for key, label, unit in fields %}
           <th class="num c-m{{ ' c-eff' if key == 'efficiency' }}{{ ' is-sorted' if sk == key }}" scope="col"{% if sk == key %} aria-sort="{{ 'ascending' if key == 'ttft' or key in itl_keys else 'descending' }}"{% endif %}><a href="{{ burl(sort=key) }}">{{ label }}{% if sk == key %}<span aria-hidden="true" class="arr"> {{ '↑' if key == 'ttft' or key in itl_keys else '↓' }}</span>{% endif %}<span class="u">{{ unit }}</span></a></th>
           {% endfor %}
-          <th class="c-loads" scope="col"><span class="lh-t">Rank at each load</span><span class="lh" aria-hidden="true">{% for s in view.scenes %}<span>{{ scene_short[s.id].replace(' x', ' ×') if s.kind == 'agents' else ('32K' if s.id == 'ctx32k' else '125K') }}</span>{% endfor %}</span></th>
+          <th class="c-loads{{ ' is-wide' if view.agent_scene_count > 5 }}" scope="col"><span class="lh-t">Rank at each load</span><span class="lh" aria-hidden="true" style="--n-agents:{{ view.agent_scene_count }}">{% for s in view.scenes %}<span>{{ scene_short[s.id].replace(' x', ' ×') if s.kind == 'agents' else ('32K' if s.id == 'ctx32k' else '125K') }}</span>{% endfor %}</span></th>
           <th class="c-pick" scope="col">Compare</th>
         </tr>
       </thead>
@@ -234,7 +234,7 @@
           <td class="num c-m{{ ' is-sorted' if sk == 'ttft' }}" data-l="First token"><b>{% if mt.ttft_median_s is none %}{{ missing('not run' if sc.id not in r.scenes_present else 'not measured') }}{% else %}{{ ttft(mt.ttft_median_s) }}{% endif %}</b><i class="sub">{% if mt.ttft_p90_s is not none %}90% in {{ ttft(mt.ttft_p90_s) }}{% else %}&nbsp;{% endif %}</i></td>
           <td class="num c-m c-eff{{ ' is-sorted' if sk == 'efficiency' }}" data-l="Tokens/J"><b>{% if mt.tok_per_joule is none %}{{ missing('not measured') }}{% else %}{{ mt.tok_per_joule|num(2) }}{% endif %}</b><i class="sub">&nbsp;</i></td>
           {% endif %}
-          <td class="c-loads"><span class="rks">{% for s in view.scenes %}{% set rk = r.ranks[s.id] %}
+          <td class="c-loads{{ ' is-wide' if view.agent_scene_count > 5 }}"><span class="rks" style="--n-agents:{{ view.agent_scene_count }}">{% for s in view.scenes %}{% set rk = r.ranks[s.id] %}
             {%- if s.id in r.scenes_present and rk is not none %}<a class="rk{{ ' is-cur' if s.id == sc.id }}" href="{{ burl(scene=s.id) }}" tabindex="-1" title="Rank {{ rk }} at {{ s.title }}"><span class="sr">{{ s.title }}: rank </span>{{ rk }}</a>
             {%- else %}
               {%- set reason = 'not run' if s.id not in r.scenes_present else 'incomplete token timing' if latency else 'not measured' %}
@@ -280,7 +280,7 @@
 <section class="block how speed-paper" id="how" aria-labelledby="how-h">
   <details><summary id="how-h">How a run is checked</summary>
   <div class="how-body prose">
-    <p>Open speed tests of local LLM servers. Each run sends the same coding work to one server at 1, 8, 16, 32 and 64 agents at once, then on long prompts. Each agent sends one request. By default, the board shows the best run for each combination of submitter, model, quantization, hardware, engine and engine version.</p>
+    <p>Open speed tests of local LLM servers. Each run sends the same coding work to one server at 1, 8, 16, 32 and 64 agents at once (plus optional high-concurrency scenes up to 1,024 agents), then on long prompts. Each agent sends one request. By default, the board shows the best run for each combination of submitter, model, quantization, hardware, engine and engine version.</p>
     <p>Total throughput is all output tokens divided by wall time. Per-agent speed is the median individual decode rate. First token time measures how long a request waits for the answer to begin. Lower is better.</p>
     <p>{{ how_checked.intro }}</p>
     <h3>Rejected outright</h3>

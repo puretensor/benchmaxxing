@@ -28,7 +28,7 @@
 {%- if ok -%}<svg class="gl" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 8.6 6.4 12 13 4.4"/></svg>
 {%- else -%}<svg class="gl" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 4l8 8M12 4l-8 8"/></svg>{%- endif -%}
 {%- endmacro %}
-{% macro load_words(s) %}{% if s.id == 'ctx128k' %}one agent reading 125K tokens{% elif s.id == 'ctx32k' %}16 agents reading 32K tokens each{% elif s.agents == 1 %}one agent{% else %}{{ s.agents }} agents at once{% endif %}{% endmacro %}
+{% macro load_words(s) %}{% if s.id == 'ctx128k' %}one agent reading 125K tokens{% elif s.id == 'ctx32k' %}16 agents reading 32K tokens each{% elif s.agents == 1 %}one agent{% else %}{{ s.agents|num }} agents at once{% endif %}{% endmacro %}
 
 {% set byid = {} %}{% for s in view.scenes %}{% set _ = byid.update({s.id: s}) %}{% endfor %}
 {# what failed, in words, from the matrix: [(scene id, check label, detail, cell id)] #}
@@ -125,7 +125,7 @@
     {% endif %}
 
 
-    {% set at = ((sel.agents - 1) / 63)|round(4) if sel and sel.kind == 'agents' else 1 %}
+    {% set at = stop_pos(sel.agents, view.max_agents)|round(4) if sel and sel.kind == 'agents' else 1 %}
     <section class="rn-curves" aria-labelledby="curves-h">
       <h2 class="sr" id="curves-h">This run against others on the board</h2>
       <div class="cv-grid" data-kind="{{ sel.kind if sel else 'agents' }}">
@@ -166,7 +166,7 @@
           </tr>
         </thead>
         <tbody>
-          {% for sid in scene_order %}
+          {% for sid in view.ruler_scenes %}
           {% if sid in have %}
           {% set s = have[sid] %}{% set x = s.metrics %}
           <tr{% if s.selected %} class="is-current" aria-current="true"{% endif %} data-url="{{ s.url }}" data-scene="{{ s.id }}">

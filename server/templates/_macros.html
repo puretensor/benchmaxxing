@@ -9,25 +9,36 @@
 {% macro missing(word='not run') %}<span class="none" title="{{ word }}">–<span class="sr"> {{ word }}</span></span>{% endmacro %}
 
 {# ------------------------------------------------------------ the ruler
-   stops: list of dicts {id, agents, kind ('agents'|'context'), title, url (none = not run), active, count (optional)}.
-   In suite order. Agent stops sit on a linear 1..64 scale; the two context stops sit in a short separate segment.
+   stops: list of dicts {id, agents, kind ('agents'|'context'), title, short (optional), url (none = not run), active, count (optional)}.
+   In suite order. Agent stops sit on a linear 1..64 scale, switching smoothly to log2 once any high-concurrency stop (>64)
+   is present; the two context stops sit in a short separate segment.
    Wrap content in {% call ruler(stops) %}...{% endcall %} to put a chart under it that shares the reading line. #}
 {% macro ruler(stops, id='ruler', label='Load: how many agents at once') %}
-{% set ns = namespace(at=1, at_o=1, kind='agents', n=0) %}
-{% for s in stops if s.kind == 'agents' %}
-  {% if s.active %}{% set ns.at = (s.agents - 1) / 63 %}{% set ns.at_o = loop.index0 / 4 %}{% endif %}
+{% set agent_stops = stops|selectattr('kind', 'equalto', 'agents')|list %}
+{% set max_a = (agent_stops|map(attribute='agents')|max) if agent_stops else 64 %}
+{% set denom_o = (agent_stops|length - 1) if agent_stops|length > 1 else 1 %}
+{% set ns = namespace(at=1, at_o=1, kind='agents') %}
+{% for s in agent_stops %}
+  {% if s.active %}{% set ns.at = stop_pos(s.agents, max_a) %}{% set ns.at_o = loop.index0 / denom_o %}{% endif %}
 {% endfor %}
 {% for s in stops if s.active %}{% set ns.kind = s.kind %}{% endfor %}
-<div class="instrument" id="{{ id }}-i" data-kind="{{ ns.kind }}" style="--at-n:{{ ns.at|round(4) }};--at-o:{{ ns.at_o }}">
+<div class="instrument" id="{{ id }}-i" data-kind="{{ ns.kind }}" style="--at-n:{{ ns.at|round(4) }};--at-o:{{ ns.at_o|round(4) }}">
   <nav class="ruler" id="{{ id }}" aria-label="{{ label }}">
     <div class="r-plot">
       <div class="r-rail"></div>
+      {% if max_a <= 64 %}
       <svg class="r-ticks r-lin" viewBox="0 0 63 12" preserveAspectRatio="none" aria-hidden="true">{% for i in range(0, 64) %}<line x1="{{ i }}" x2="{{ i }}" y1="0" y2="{{ 10 if i % 8 == 7 else 6 }}"/>{% endfor %}</svg>
+      {% else %}
+      <svg class="r-ticks r-lin" viewBox="0 0 100 12" preserveAspectRatio="none" aria-hidden="true">{% for s in agent_stops %}{% set tx = (stop_pos(s.agents, max_a) * 100)|round(2) %}<line x1="{{ tx }}" x2="{{ tx }}" y1="0" y2="9"/>{% endfor %}</svg>
+      {% endif %}
       <svg class="r-ticks r-ord" viewBox="0 0 16 12" preserveAspectRatio="none" aria-hidden="true">{% for i in range(0, 17) if i % 4 != 0 %}<line x1="{{ i }}" x2="{{ i }}" y1="0" y2="6"/>{% endfor %}</svg>
-      {% for s in stops if s.kind == 'agents' %}
+      {% for s in agent_stops %}
         {% set nm = s.title ~ (' (' ~ s.count ~ ' ' ~ ('setup' if s.count == 1 else 'setups') ~ ')' if s.count is defined and s.count is not none else '') %}
-        {% if s.url %}<a class="stop" href="{{ s.url }}" data-scene="{{ s.id }}" style="--x:{{ ((s.agents - 1) / 63)|round(4) }};--xo:{{ loop.index0 / 4 }}"{% if s.active %} aria-current="true"{% endif %} aria-label="{{ nm }}"><span class="stop-l">{{ s.agents }}</span></a>
-        {% else %}<span class="stop is-missing" style="--x:{{ ((s.agents - 1) / 63)|round(4) }};--xo:{{ loop.index0 / 4 }}"><span class="stop-l">{{ s.agents }}<span class="sr">: {{ s.title }}, not run</span></span></span>{% endif %}
+        {% set lbl = s.short if s.short is defined and s.short else s.agents %}
+        {% set xp = stop_pos(s.agents, max_a)|round(4) %}
+        {% set xop = (loop.index0 / denom_o)|round(4) %}
+        {% if s.url %}<a class="stop" href="{{ s.url }}" data-scene="{{ s.id }}" style="--x:{{ xp }};--xo:{{ xop }}"{% if s.active %} aria-current="true"{% endif %} aria-label="{{ nm }}"><span class="stop-l">{{ lbl }}</span></a>
+        {% else %}<span class="stop is-missing" style="--x:{{ xp }};--xo:{{ xop }}"><span class="stop-l">{{ lbl }}<span class="sr">: {{ s.title }}, not run</span></span></span>{% endif %}
       {% endfor %}
     </div>
     <div class="r-side">
@@ -52,9 +63,9 @@
 {% set have = {} %}{% set miss = {} %}{% set stops = [] %}
 {% for s in view.scenes %}{% set _ = have.update({s.id: s}) %}{% endfor %}
 {% for s in view.missing_scenes %}{% set _ = miss.update({s.id: s}) %}{% endfor %}
-{% for sid in scene_order %}
-  {% if sid in have %}{% set s = have[sid] %}{% set _ = stops.append({'id': s.id, 'agents': s.agents, 'kind': s.kind, 'title': s.title, 'url': s.url, 'active': s.selected}) %}
-  {% elif sid in miss %}{% set s = miss[sid] %}{% set _ = stops.append({'id': s.id, 'agents': s.agents, 'kind': s.kind, 'title': s.title, 'url': none, 'active': false}) %}{% endif %}
+{% for sid in view.ruler_scenes %}
+  {% if sid in have %}{% set s = have[sid] %}{% set _ = stops.append({'id': s.id, 'agents': s.agents, 'short': s.short, 'kind': s.kind, 'title': s.title, 'url': s.url, 'active': s.selected}) %}
+  {% elif sid in miss %}{% set s = miss[sid] %}{% set _ = stops.append({'id': s.id, 'agents': s.agents, 'short': s.short, 'kind': s.kind, 'title': s.title, 'url': none, 'active': false}) %}{% endif %}
 {% endfor %}
 {{ ruler(stops, id) }}
 {% endmacro %}
@@ -106,7 +117,7 @@
       <span class="sc-end s{{ s.series }}{{ ' is-top' if s.series < top }}{{ ' is-lead' if loop.first }}{{ ' is-self' if s.is_self }}" data-run="{{ s.run_id }}" title="{{ s.title }}" style="top:{{ (s.end.y / c.height * 100)|round(2) }}%">{% if end == 'value' %}{{ s.end.value|shown(c.metric) }}{% elif end == 'index' %}{{ s.series + 1 }}{% else %}{{ s.label }}{% endif %}</span>
     {% endfor %}
   </div>
-  {% if x_labels %}<div class="sc-x" aria-hidden="true">{% for t in c.x_ticks %}<span class="sc-xt" style="left:{{ (t.x / c.width * 100)|round(2) }}%">{{ t.text }}</span>{% endfor %}</div>{% endif %}
+  {% if x_labels %}<div class="sc-x" aria-hidden="true">{% for t in c.x_ticks %}<span class="sc-xt" style="left:{{ (t.x / c.width * 100)|round(2) }}%;--xo:{{ (o.x_ticks[loop.index0].x / o.width * 100)|round(2) }}%">{{ t.text }}</span>{% endfor %}</div>{% endif %}
   {% if caption %}<figcaption class="sc-cap">{{ caption }}</figcaption>{% endif %}
 </figure>
 {% endmacro %}

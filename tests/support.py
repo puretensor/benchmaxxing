@@ -21,10 +21,10 @@ def corpus():
     return CORPUS.read_text(encoding="utf-8")
 
 
-def make_stream(scene, i, nonce, tokens=200, tps=50.0, ttft=0.5, start=100.0, prompt_tokens=40, cached=0, text=None):
+def make_stream(scene, i, nonce, tokens=200, tps=50.0, ttft=0.5, start=100.0, prompt_tokens=40, cached=0, text=None, stagger=0.01):
     """One stream the way bmx.py records it: exact per-chunk counts, usage from the server."""
     prompt = bmx.build_prompt(scene, i, nonce, corpus() if "ctx_chars" in bmx.SCENES[scene] else None)
-    t0 = start + i * 0.01
+    t0 = start + i * stagger
     first = t0 + ttft
     events = []
     for k in range(1, tokens + 1):

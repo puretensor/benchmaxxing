@@ -98,7 +98,7 @@
     </div>
     {% endfor %}
   </div>
-  <p class="note c-cap">Agents at once run left to right, from 1 to 64. The numbers at the line ends match the numbered runs above. A line breaks where a run did not do that load. The two long-prompt loads are in the table.</p>
+  <p class="note c-cap">Agents at once run left to right, from 1 to {{ view.max_agents|num }}{{ ' (log scale)' if view.max_agents > 64 else '' }}. The numbers at the line ends match the numbered runs above. A line breaks where a run did not do that load. The two long-prompt loads are in the table.</p>
 </section>
 
 <section class="detail" aria-labelledby="t-h">

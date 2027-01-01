@@ -2,15 +2,17 @@
 """bmx: the Benchmaxxing bench tool. https://benchmaxxing.io
 
 Runs the Benchmaxxing suite against any OpenAI-compatible streaming endpoint (vLLM, SGLang, llama.cpp, Flare,
-TensorRT-LLM, ...), records every token with its arrival time, and writes a run bundle you can submit. The server
+TensorRT-LLM, Ember, ...), records every token with its arrival time, and writes a run bundle you can submit. The server
 recomputes every number from the bundle; nothing you type is taken as a result.
 
   pip install aiohttp
   python3 bmx.py run --base http://127.0.0.1:8000 --hf-id Qwen/Qwen3-32B --quant FP8 --key bmx_... --submit
   python3 bmx.py run --base http://127.0.0.1:8000 --scenes c1,c8 --out test.bmx.gz      # no key: local only
+  python3 bmx.py run --base http://127.0.0.1:8000 --scenes high --hf-id ... --submit    # c1..c1024 for DP/EP engines
   python3 bmx.py submit run.bmx.gz --key bmx_...
 
-Scenes (bmx-suite-1): c1 c8 c16 c32 c64 run N different coding tasks at once; ctx32k runs 16 code reviews over
+Scenes (bmx-suite-1): c1 c8 c16 c32 c64 run N different coding tasks at once; optional high-concurrency scenes
+c128 c256 c512 c1024 scale up to 1,024 simultaneous agents with shorter output caps; ctx32k runs 16 code reviews over
 about 32K tokens of real source each; ctx128k runs one review over about 125K tokens. Every prompt starts with a
 unique line, so nothing comes from a prefix cache. Temperature 0, thinking off, fixed output caps.
 Licence: MIT.
@@ -30,7 +32,7 @@ import sys
 import time
 import urllib.request
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 API = os.environ.get("BMX_API", "https://benchmaxxing.io")
 SUITE = "bmx-suite-1"
 CORPUS_SHA256 = None  # filled from the server's suite description; checked after download
@@ -54,6 +56,26 @@ TASKS = [
     "a weighted round-robin load balancer with health checks and connection draining",
 ]
 LANGS = ["Python", "Rust", "Go", "TypeScript"]
+# 16 tasks x 4 languages x 16 variants = 1,024 distinct deterministic prompts. Variant 0 is empty so streams 0..63
+# (all of c1..c64) keep byte-identical prompts and hashes with earlier bmx-suite-1 runs.
+VARIANTS = [
+    "",
+    "Use an explicit builder pattern for configuration and include edge-case tests.",
+    "Include structured logging hooks and avoid unnecessary allocations on the hot path.",
+    "Expose an async interface and test concurrent cancellation cleanly.",
+    "Support JSON serialization and deserialization with strict input validation.",
+    "Bound memory usage strictly and add explicit eviction callbacks and counters.",
+    "Use immutable state snapshots with pure transition helpers where practical.",
+    "Support pluggable clock injection and deterministic replay tests.",
+    "Define fine-grained typed error variants and round-trip property tests.",
+    "Support batch operations alongside single-item calls with partial-failure reporting.",
+    "Add a thread-safe statistics snapshot and reset method.",
+    "Use a compact contiguous or slab-backed storage layout with explicit bounds checks.",
+    "Support graceful shutdown draining and per-operation timeout enforcement.",
+    "Expose a cursor-paginated iterator API over stored entries.",
+    "Include defensive validation against malformed inputs and numeric overflow.",
+    "Support namespace partitioning with per-partition quotas and isolation tests.",
+]
 CTX_TASK = ("Above is source code from Python's standard library. Review it as a senior engineer: name the three most "
             "important design decisions it makes, then write a short, complete, runnable example that uses its public "
             "API in a realistic way. Be concrete.")
@@ -63,10 +85,29 @@ SCENES = {
     "c16": {"streams": 16, "max_tokens": 1100, "title": "16 agents at once"},
     "c32": {"streams": 32, "max_tokens": 1100, "title": "32 agents at once"},
     "c64": {"streams": 64, "max_tokens": 1100, "title": "64 agents at once"},
+    "c128": {"streams": 128, "max_tokens": 550, "title": "128 agents at once", "high": True},
+    "c256": {"streams": 256, "max_tokens": 300, "title": "256 agents at once", "high": True},
+    "c512": {"streams": 512, "max_tokens": 180, "title": "512 agents at once", "high": True},
+    "c1024": {"streams": 1024, "max_tokens": 120, "title": "1,024 agents at once", "high": True},
     "ctx32k": {"streams": 16, "max_tokens": 900, "ctx_chars": 108000, "title": "16 agents, 32K context each"},
     "ctx128k": {"streams": 1, "max_tokens": 1500, "ctx_chars": 430000, "title": "1 agent, 125K-token codebase"},
 }
 DEFAULT_SCENES = "c1,c8,c16,c32,c64,ctx32k,ctx128k"
+SCENE_PRESETS = {
+    "default": DEFAULT_SCENES.split(","),
+    "high": ["c1", "c8", "c16", "c32", "c64", "c128", "c256", "c512", "c1024"],
+    "all": list(SCENES),
+}
+
+
+def expand_scenes(spec):
+    """Expand preset names ('default', 'high', 'all') and comma-separated scene ids, preserving order without dups."""
+    out, seen = [], set()
+    for part in (s.strip() for s in spec.split(",") if s.strip()):
+        for item in SCENE_PRESETS.get(part, [part]):
+            if item not in seen:
+                seen.add(item); out.append(item)
+    return out
 
 
 def task_label(i):
@@ -81,8 +122,10 @@ def build_prompt(scene, i, nonce, corpus=None):
         n = sp["ctx_chars"]
         off = (i * n) % (len(corpus) - n)
         return head + corpus[off:off + n] + "\n\n" + CTX_TASK
-    return head + ("Write %s in %s. Production quality: types, error handling, and unit tests. Output the code with "
-                   "brief comments, no long preamble." % (TASKS[i % len(TASKS)], LANGS[(i // len(TASKS)) % len(LANGS)]))
+    base = ("Write %s in %s. Production quality: types, error handling, and unit tests. Output the code with "
+            "brief comments, no long preamble." % (TASKS[i % len(TASKS)], LANGS[(i // len(TASKS)) % len(LANGS)]))
+    variant = VARIANTS[(i // (len(TASKS) * len(LANGS))) % len(VARIANTS)]
+    return head + (base + " " + variant if variant else base)
 
 
 def shared_head(scene, nonce):
@@ -281,6 +324,7 @@ def detect_system():
 
 COUNTERS = {  # engine: (generated tokens, prompt tokens) counter names; label sets are summed
     "flare": ("flare_generated_tokens_total", "flare_prefill_tokens_total"),
+    "ember": ("ember_decode_tokens_total", "ember_prefill_tokens_total"),
     "vllm": ("vllm:generation_tokens_total", "vllm:prompt_tokens_total"),
     "sglang": ("sglang:generation_tokens_total", "sglang:prompt_tokens_total"),
     "llama.cpp": ("llamacpp:tokens_predicted_total", "llamacpp:prompt_tokens_total"),
@@ -472,6 +516,24 @@ def load_corpus(suite):
     return open(cache, encoding="utf-8").read()
 
 
+def ensure_nofile(streams):
+    """High-concurrency scenes (c512/c1024) open one socket per stream; raise the soft fd limit when possible."""
+    need = streams + 256
+    try:
+        import resource
+        soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+        if soft < need:
+            target = need if hard == resource.RLIM_INFINITY else min(hard, max(4096, need))
+            if target > soft:
+                resource.setrlimit(resource.RLIMIT_NOFILE, (target, hard))
+                soft = target
+        if soft < streams + 64:
+            print("note: open-file limit (%d) is below %d streams; raise it with `ulimit -n %d` if connections fail"
+                  % (soft, streams, max(4096, need)), file=sys.stderr)
+    except Exception:
+        pass
+
+
 def cmd_run(a):
     try:
         import aiohttp  # noqa: F401
@@ -479,10 +541,11 @@ def cmd_run(a):
         sys.exit("bmx needs aiohttp: pip install aiohttp")
     import asyncio
     base = a.base.rstrip("/")
-    scenes = [s for s in a.scenes.split(",") if s]
+    scenes = expand_scenes(a.scenes)
     bad = [s for s in scenes if s not in SCENES]
     if bad:
-        sys.exit("unknown scene(s): %s (choose from %s)" % (",".join(bad), ",".join(SCENES)))
+        sys.exit("unknown scene(s): %s (choose from %s, or presets: default, high, all)" % (",".join(bad), ",".join(SCENES)))
+    ensure_nofile(max(SCENES[s]["streams"] for s in scenes))
     suite = api("/api/suite")
     if suite["version"] != SUITE:
         sys.exit("this bmx speaks %s, the server runs %s: download the current bmx.py" % (SUITE, suite["version"]))
@@ -557,7 +620,8 @@ def main():
     r.add_argument("--cpu")
     r.add_argument("--gpu-local", type=lambda s: s.lower() in ("1", "true", "yes"), default=None,
                    help="sample local GPU power: nvidia-smi, or AMD/Intel through sysfs (default: when --base is localhost)")
-    r.add_argument("--scenes", default=DEFAULT_SCENES)
+    r.add_argument("--scenes", default=DEFAULT_SCENES,
+                   help="comma-separated scenes or presets: default (c1..c64+ctx), high (c1..c1024), all")
     r.add_argument("--think-kwarg", default="enable_thinking",
                    help="chat_template_kwargs key that turns thinking off ('' to send none)")
     r.add_argument("--server-key", help="API key for your inference server, if it needs one")

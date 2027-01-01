@@ -32,6 +32,7 @@
 
         <div class="prose">
           <h3>{{ view.suite_text.coding.title }}</h3><p>{{ view.suite_text.coding.text }}</p>
+          <h3>{{ view.suite_text.high.title }}</h3><p>{{ view.suite_text.high.text }}</p>
           <h3>{{ view.suite_text.context.title }}</h3><p>{{ view.suite_text.context.text }}</p>
           <h3>{{ view.suite_text.sampling.title }}</h3><p>{{ view.suite_text.sampling.text }}</p>
         </div>
@@ -55,7 +56,7 @@
         <h3>Soft (flagged)</h3>
         <dl class="def soft">{% for c in view.soft_checks %}<div><dt>{{ c.name }}</dt><dd>{{ c.text }}</dd></div>{% endfor %}</dl>
         {% set n = view.check_counts %}
-        <p class="prose">{{ n.total }} checks across the suite: {{ n.per_scene }} soft checks for each scene with more than one agent and {{ n.per_single_agent_scene }} for each single-agent scene.</p>
+        <p class="prose">{{ n.total }} checks across the suite: {{ n.per_scene }} soft checks for each scene with more than one agent and {{ n.per_single_agent_scene }} for each single-agent scene. Plus {{ n.per_scene }} checks for each optional high-concurrency scene included.</p>
       </section>
 
       <section id="limits" aria-labelledby="limits-h">

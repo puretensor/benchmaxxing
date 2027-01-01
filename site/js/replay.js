@@ -22,7 +22,7 @@ const MONO = '"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace';
 /* ---- scenes ---------------------------------------------------------------------------------- */
 const AGENTS = { ctx32k: 16, ctx128k: 1 };
 const agentsOf = (id) => AGENTS[id] ?? (/^c(\d+)$/.test(id) ? Number(id.slice(1)) : 8);
-const sceneShort = (id) => (id === 'ctx32k' ? '16\u00a0\u00d7\u00a032K' : id === 'ctx128k' ? '1\u00a0\u00d7\u00a0125K' : id.replace(/^c/, ''));
+const sceneShort = (id) => (id === 'ctx32k' ? '16\u00a0\u00d7\u00a032K' : id === 'ctx128k' ? '1\u00a0\u00d7\u00a0125K' : id === 'c1024' ? '1K' : id.replace(/^c/, ''));
 function sceneName(id) {
   if (id === 'ctx32k') return '16 agents, 32K tokens each';
   if (id === 'ctx128k') return '1 agent, 125K tokens';
@@ -196,6 +196,17 @@ const TEMPLATE = `
 
 /* ---- lane geometry --------------------------------------------------------------------------- */
 function planLanes(N, W, fitH, capture, langNeed = 0, monoWidth = null) {
+  if (N > 64) {
+    /* High-concurrency scenes (128..1024) render as a compact multi-column telemetry grid so canvas height
+       stays around 512-640 px instead of growing to thousands of pixels. Every cell stays clickable. */
+    const cols = N <= 128 ? 4 : N <= 256 ? 8 : N <= 512 ? 16 : 32;
+    const rowsPer = Math.ceil(N / cols);
+    const gap = N <= 128 ? 6 : N <= 256 ? 4 : 2;
+    const colW = Math.max(6, Math.floor((W - gap * (cols - 1)) / cols));
+    const rowH = capture && fitH ? clamp(Math.floor(fitH / rowsPer), 10, 24) : (N <= 128 ? 20 : N <= 256 ? 18 : 16);
+    const H = rowsPer * rowH;
+    return { N, cols, rowsPer, gap, colW, rowH, fs: 11, fm: 11, numW: 0, cntW: 0, g: 2, langW: 0, barW: colW, tailW: 0, W, H, bh: Math.max(6, rowH - 4), cw: 6, dense: true };
+  }
   const cols = N >= 32 ? 2 : 1;
   const rowsPer = Math.ceil(N / cols);
   const gap = W < 560 ? 16 : 32;
@@ -225,7 +236,7 @@ function planLanes(N, W, fitH, capture, langNeed = 0, monoWidth = null) {
     if (!tailW) barW = Math.max(0, Math.min(avail, 260));
   }
   const H = rowsPer * rowH;
-  return { N, cols, rowsPer, gap, colW, rowH, fs, fm, numW, cntW, g, langW, barW, tailW, W, H, bh: Math.min(capture ? 14 : 8, rowH - 12), cw };
+  return { N, cols, rowsPer, gap, colW, rowH, fs, fm, numW, cntW, g, langW, barW, tailW, W, H, bh: Math.min(capture ? 14 : 8, rowH - 12), cw, dense: false };
 }
 
 /* ---- the component --------------------------------------------------------------------------- */
@@ -407,6 +418,18 @@ export function mountReplay(el, opts = {}) {
     if (layer.width !== dom.cv.width || layer.height !== dom.cv.height) { layer.width = dom.cv.width; layer.height = dom.cv.height; }
     c.setTransform(g.dpr, 0, 0, g.dpr, 0, 0);
     c.clearRect(0, 0, g.W, g.H);
+    if (g.dense) {
+      const ch = Math.max(4, g.rowH - 3);
+      for (let i = 0; i < M.n; i++) {
+        const { x: x0, y: y0 } = origin(i);
+        c.fillStyle = pal.hair;
+        c.globalAlpha = i === hover ? 0.85 : 0.45;
+        c.fillRect(x0, y0 + 1, g.colW, ch);
+      }
+      c.globalAlpha = 1;
+      layerDirty = false;
+      return;
+    }
     const mid = g.rowH / 2, ty = mid + g.fs * 0.36;
     const sans = (w) => `${w} ${g.fs}px ${pal.font}`;
     const barX = 8 + g.numW + g.g + (g.langW ? g.langW + g.g : 0);
@@ -450,6 +473,31 @@ export function mountReplay(el, opts = {}) {
     c.clearRect(0, 0, dom.cv.width, dom.cv.height);
     c.drawImage(layer, 0, 0);
     c.setTransform(g.dpr, 0, 0, g.dpr, 0, 0);
+    if (g.dense) {
+      const ch = Math.max(4, g.rowH - 3);
+      for (let i = 0; i < M.n; i++) {
+        const st = now.st[i], o = origin(i), isSel = i === sel;
+        if (st === ST_READ) {
+          c.fillStyle = hatch;
+          c.fillRect(o.x, o.y + 1, g.colW, ch);
+        } else if (st === ST_WRITE) {
+          const w = Math.max(2, Math.round((now.cnt[i] / M.cap) * g.colW));
+          c.fillStyle = isSel ? pal.accent : pal.ink;
+          c.fillRect(o.x, o.y + 1, w, ch);
+        } else if (st === ST_DONE) {
+          c.fillStyle = isSel ? pal.accent : pal.ink;
+          c.globalAlpha = isSel ? 0.9 : 0.35;
+          c.fillRect(o.x, o.y + 1, g.colW, ch);
+          c.globalAlpha = 1;
+        }
+        if (isSel) {
+          c.strokeStyle = pal.accent;
+          c.lineWidth = 1.5;
+          c.strokeRect(o.x + 0.75, o.y + 1.75, Math.max(1, g.colW - 1.5), Math.max(1, ch - 1.5));
+        }
+      }
+      return;
+    }
     const mid = g.rowH / 2, ty = mid + g.fs * 0.36, tm = mid + g.fm * 0.36;
     const barX = 8 + g.numW + g.g + (g.langW ? g.langW + g.g : 0), tailX = barX + g.barW + g.g;
     const mono = `400 ${g.fm}px ${pal.mono}`, sans = `450 ${g.fs}px ${pal.font}`;

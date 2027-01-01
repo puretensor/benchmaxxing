@@ -2,8 +2,10 @@
 // form the server answers with the same command, and the key can be made with curl.
 import { wireCopy } from './site.js';
 
-const ORDER = ['c1', 'c8', 'c16', 'c32', 'c64', 'ctx32k', 'ctx128k'];
-const ENGINES = ['', 'vllm', 'sglang', 'llama.cpp', 'trtllm', 'flare'];
+const CORE_ORDER = ['c1', 'c8', 'c16', 'c32', 'c64', 'ctx32k', 'ctx128k'];
+const ORDER = ['c1', 'c8', 'c16', 'c32', 'c64', 'c128', 'c256', 'c512', 'c1024', 'ctx32k', 'ctx128k'];
+const ENGINES = ['', 'vllm', 'sglang', 'llama.cpp', 'trtllm', 'flare', 'ember'];
+const isCore = (sc) => sc.length === CORE_ORDER.length && CORE_ORDER.every((x, i) => sc[i] === x);
 // the same rules the server applies to the builder's query string, so the page and a reload agree
 const RULES = {
   base: /^https?:\/\/[A-Za-z0-9._:[\]-]+(\/[A-Za-z0-9._~%/-]*)?$/,
@@ -43,7 +45,7 @@ export function buildCommand(s, key = 'bmx_...') {
     if (s.vram_gb) flag('--vram-gb', s.vram_gb);
   }
   const scenes = ORDER.filter((x) => (s.scenes || []).includes(x));
-  if (scenes.length && scenes.length !== ORDER.length) flag('--scenes', scenes.join(','));
+  if (scenes.length && !isCore(scenes)) flag('--scenes', scenes.join(','));
   p.push('--submit');
   return `export BMX_KEY=${key}\n` + p.map(shq).join(' ');
 }
@@ -175,7 +177,7 @@ function init() {
       for (const k of ['hf_id', 'quant', 'engine', 'command', 'gpu_name']) if (state[k]) q.set(k, state[k]);
       if (state.gpu_name) { if (state.gpu_count) q.set('gpu_count', state.gpu_count); if (state.vram_gb) q.set('vram_gb', state.vram_gb); }
       const sc = ORDER.filter((x) => state.scenes.includes(x));
-      if (sc.length && sc.length < ORDER.length) q.set('scenes', sc.join(','));
+      if (sc.length && !isCore(sc)) q.set('scenes', sc.join(','));
       history.replaceState(null, '', location.pathname + (q.size ? '?' + q : '') + '#builder');
     }
   }

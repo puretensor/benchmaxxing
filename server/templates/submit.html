@@ -115,7 +115,13 @@
                 <div class="sc-grp">
                   <span class="sc-gl" id="g-agents">Agents at once</span>
                   <div class="sc-row" role="group" aria-labelledby="g-agents">
-                    {% for s in b.scenes_all if s.kind == 'agents' %}<label class="check"><input type="checkbox" name="scenes" value="{{ s.id }}"{% if s.id in chosen %} checked{% endif %}><span>{{ scene_short[s.id] }}</span></label>{% endfor %}
+                    {% for s in b.scenes_all if s.kind == 'agents' and not s.high %}<label class="check"><input type="checkbox" name="scenes" value="{{ s.id }}"{% if s.id in chosen %} checked{% endif %}><span>{{ scene_short[s.id] }}</span></label>{% endfor %}
+                  </div>
+                </div>
+                <div class="sc-grp">
+                  <span class="sc-gl" id="g-high">High concurrency (optional)</span>
+                  <div class="sc-row" role="group" aria-labelledby="g-high">
+                    {% for s in b.scenes_all if s.kind == 'agents' and s.high %}<label class="check"><input type="checkbox" name="scenes" value="{{ s.id }}"{% if s.id in chosen %} checked{% endif %}><span>{{ scene_short[s.id] }}</span></label>{% endfor %}
                   </div>
                 </div>
                 <div class="sc-grp">
@@ -125,7 +131,7 @@
                   </div>
                 </div>
               </div>
-              <p class="hint">Skip what your model's context window can't hold. Nothing ticked runs every scene.</p>
+              <p class="hint">Skip what your model's context window can't hold. Tick 128 to 1K (or pass <code>--scenes high</code>) for DP/EP and high-batch engines. Nothing ticked runs the default suite (c1 to c64 plus long prompts).</p>
             </fieldset>
 
             <fieldset class="b-hw">

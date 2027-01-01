@@ -27,6 +27,7 @@ NVIDIA, AMD and Intel GPUs are detected on their own, and their power is sampled
 | Scene | What it runs |
 |---|---|
 | `c1` to `c64` | 1, 8, 16, 32 and 64 different coding tasks at once, cold prompts, 1,100-token answers |
+| `c128` to `c1024` | Optional high-concurrency scenes (128, 256, 512 and 1,024 agents at once, 1,024 distinct cold prompts, scaled output caps 550 / 300 / 180 / 120 tokens); run with `--scenes high` or `--scenes all` |
 | `ctx32k` | 16 code reviews at once, each over ~32K tokens of real source (CPython 3.12 stdlib) |
 | `ctx128k` | one code review over ~125K tokens of real source |
 

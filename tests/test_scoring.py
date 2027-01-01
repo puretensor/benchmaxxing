@@ -156,7 +156,7 @@ def test_hard_rules_in_order(suite):
     assert "challenge expired (runs must be submitted within 12 hours)" in scoring.check_bundle(bundle(), USER, CH, suite, now=1000 + 12 * 3600 + 1)[0]
     assert scoring.check_bundle(bundle(), USER, CH, suite, now=1000 + 12 * 3600)[0] == []
     dup = bundle(); dup["scenes"].append(copy.deepcopy(dup["scenes"][0]))
-    assert check(dup, suite)[0][0].startswith("scenes must be distinct members of c1,c8,c16,c32,c64,ctx32k,ctx128k")
+    assert check(dup, suite)[0][0].startswith("scenes must be distinct members of " + ",".join(bmx.SCENES))
     two = bundle(); two["scenes"][1]["streams"].pop()
     assert check(two, suite)[0] == ["c8: expected 8 streams, got 7"]
     only = {**CH, "scenes": '["c1"]'}

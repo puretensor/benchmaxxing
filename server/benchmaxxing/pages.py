@@ -95,7 +95,8 @@ def make_env(settings, assets):
                              undefined=jinja2.StrictUndefined, auto_reload=settings.dev, trim_blocks=True, lstrip_blocks=True)
     theme = (settings.templates / THEME_FILE).read_text(encoding="utf-8").strip()
     env.globals.update(asset=assets, theme_script=Markup(theme), site_url=settings.site_url, version=__version__,
-                       nav=NAV, ev=eval_charts, qs=qs, scene_order=su.SCENE_ORDER, scene_short=su.SCENE_SHORT)
+                       nav=NAV, ev=eval_charts, qs=qs, scene_order=su.SCENE_ORDER, scene_short=su.SCENE_SHORT,
+                       stop_pos=su.stop_pos)
     env.filters.update(num=fmt.num, metric=lambda v, key: fmt.metric(key, v),
                        metric_unit=lambda v, key: fmt.metric_with_unit(key, v), ago=fmt.ago, date=fmt.date,
                        iso=fmt.iso, compact=charts.compact, shown=lambda v, key: fmt.short_value(key, v), gpu=fmt.gpu_display, flagcode=flag_code, nb=no_break, pct=lambda v, d=0: "–" if v is None else f"{v * 100:.{d}f}%")
@@ -179,40 +180,43 @@ SORT_METRIC = queries.SORT_FIELDS
 LOG_METRICS = ("per_agent_tps", "ttft_median_s")
 
 
-def scaling_chart(series, key, lines=BOARD_LINES, labelled=queries.CHART_SERIES, height=300):
+def scaling_chart(series, key, lines=BOARD_LINES, labelled=queries.CHART_SERIES, height=300, agent_scenes=None):
     """Stretchable geometry for the template macro scale_chart: the same lines drawn in a 1000 x `height` box (height = the plot height in CSS pixels on desktop) with no
     margins, so the SVG can be stretched over a plot area of any width (ruler and chart stay aligned, type is HTML and
-    never scales). Returns {linear, ordinal}: x proportional to agents (desktop) and the five loads evenly spaced (phones).
-    y is log for the per-agent and first-token metrics, linear from 0 otherwise. `series` are
-    {series, run_id, label, title, curve, is_self?} as in view.chart_series; only the first `labelled` get spread labels."""
+    never scales). Returns {linear, ordinal}: x proportional to agents (linear up to 64, log2 when high-concurrency loads
+    are shown) and all stops evenly spaced (phones). y is log for the per-agent and first-token metrics, linear from 0
+    otherwise. `series` are {series, run_id, label, title, curve, is_self?} as in view.chart_series; only the first
+    `labelled` get spread labels."""
     series = series[:lines]
     items = [{"series": s["series"], "label": s["label"], "points": points_of(s, key)} for s in series]
-    xs = sorted({su.SCENES[s]["streams"] for s in su.AGENT_SCENES})
+    xs = sorted({su.SCENES[s]["streams"] for s in (agent_scenes or su.CORE_AGENT_SCENES)})
+    desktop_kind = "log2" if max(xs) > 64 else "linear"
     kw = dict(width=1000, height=height, margin={"left": 0, "right": 0, "top": 10, "bottom": 10}, label_room=0,
               label_gap=17, y_kind="log" if key in LOG_METRICS else "linear", label_limit=labelled)
     out = {}
-    for kind in ("linear", "ordinal"):
+    for slot, kind in (("linear", desktop_kind), ("ordinal", "ordinal")):
         c = charts.line_chart(items, xs, key, x_kind=kind, **kw)
         for o, s in zip(c["series"], series):
             o["run_id"], o["title"], o["is_self"] = s["run_id"], s["title"], s.get("is_self", False)
         c["label"] = queries.CHART_METRICS[key]
-        out[kind] = c
+        out[slot] = c
     return out
 
 
-def board_chart(rows, key):
+def board_chart(rows, key, agent_scenes=None):
     return scaling_chart([{"series": i, "run_id": r["id"], "label": r["short_label"], "title": r["label"], "curve": r["curve"]}
-                          for i, r in enumerate(rows[:BOARD_LINES])], key)
+                          for i, r in enumerate(rows[:BOARD_LINES])], key, agent_scenes=agent_scenes)
 
 
-def rank_cells(rows, field, higher):
-    """For each row, its rank on `field` at every load among the rows shown: {scene: rank or None}, competition ranking."""
+def rank_cells(rows, field, higher, scenes=None):
+    """For each row, its rank on `field` at every shown load among the rows shown: {scene: rank or None}, competition ranking."""
+    sids = scenes or su.SCENE_ORDER
     cols = {}
-    for sid in su.SCENE_ORDER:
+    for sid in sids:
         vals = [next((c[field] for c in r["curve"] if c["scene"] == sid and c["present"]), None) for r in rows]
         cols[sid] = queries.competition_ranks(vals, higher)
     for i, r in enumerate(rows):
-        r["ranks"] = {sid: cols[sid][i] for sid in su.SCENE_ORDER}
+        r["ranks"] = {sid: cols[sid][i] for sid in sids}
         r["ranks"][r["scene"]] = r["rank"]
 
 
@@ -253,12 +257,12 @@ def board_page(req, home):
     rows = view["rows"]
     if m in queries.ITL_KEYS:
         rows = [r for r in rows if r["metrics"][m] is not None]
-    bchart = board_chart(rows, m)
-    rank_cells(view["rows"], view["sort"]["field"], view["sort"]["higher_is_better"])
+    bchart = board_chart(rows, m, view["agent_scenes"])
+    rank_cells(view["rows"], view["sort"]["field"], view["sort"]["higher_is_better"], [s["id"] for s in view["scenes"]])
     mv = queries.method_view(ctx.suite, ctx.settings)
     selected_agents = su.SCENES[scene]["streams"] if scene in su.AGENT_SCENES else None
     title = ("Benchmaxxing \u00b7 Open inference benchmarks" if home else "Leaderboard \u00b7 Benchmaxxing")
-    desc = ("Compare LLM inference performance across hardware. Replay public token traces for up to 64 simultaneous agents."
+    desc = ("Compare LLM inference performance across hardware. Replay public token traces for up to 1,024 simultaneous agents."
             if home else "Inference leaderboard: total and per-agent throughput, first-token latency, long-context reading "
                          "and energy, computed from full token traces.")
     page = page_meta(req, ctx, title, desc, path, "board",
@@ -312,7 +316,8 @@ def run_page(req: Request, rid: str):
                      params={"scene": sel if sel != queries.DEFAULT_SCENE else None})
     page["og"]["type"] = "article"
     capture = flag_param(req, "capture")
-    sc = {k: scaling_chart(view["chart_series"], k, height=RUN_CHART_H, labelled=0) for k in ("agg_tps", "per_agent_tps", "ttft_median_s")}
+    sc = {k: scaling_chart(view["chart_series"], k, height=RUN_CHART_H, labelled=0, agent_scenes=view["chart_agent_scenes"])
+          for k in ("agg_tps", "per_agent_tps", "ttft_median_s")}
     at = su.SCENES[sel]["streams"] if sel in su.AGENT_SCENES else None
     return respond(req, "run.html", {"page": page, "view": view, "sc": sc, "at_agents": at, "capture": capture})
 
@@ -327,7 +332,7 @@ def compare(req: Request):
     page = page_meta(req, ctx, "Compare runs \u00b7 Benchmaxxing",
                      "Overlaid scaling curves and a side-by-side table for up to four runs.", "/compare", "compare",
                      params={"runs": ",".join(h["id"] for h in view["runs"])})
-    sc = {k: scaling_chart(view["chart_series"], k, height=210, labelled=4) for k in CHART_METRICS}
+    sc = {k: scaling_chart(view["chart_series"], k, height=210, labelled=4, agent_scenes=view["chart_agent_scenes"]) for k in CHART_METRICS}
     return respond(req, "compare.html", {"page": page, "view": view, "sc": sc, "capture": False})
 
 

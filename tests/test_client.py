@@ -31,7 +31,8 @@ def live(app):
 
 
 def bmx(args, api, home):
-    env = {"PATH": os.environ["PATH"], "HOME": str(home), "BMX_API": api}
+    import site
+    env = {"PATH": os.environ["PATH"], "HOME": str(home), "BMX_API": api, "PYTHONPATH": site.getusersitepackages()}
     return subprocess.run([sys.executable, str(REPO / "tool" / "bmx.py"), *args], capture_output=True, text=True, env=env, timeout=240, cwd=home)
 
 
@@ -64,3 +65,19 @@ def test_tool_gets_the_suite_description_and_a_clear_rejection(live, tmp_path):
     assert suite["version"] == "bmx-suite-1"
     p = bmx(["submit", str(tmp_path / "missing.bmx.gz"), "--key", "bmx_nope"], live, tmp_path)
     assert p.returncode != 0
+
+
+def test_tool_runs_high_concurrency_c128_end_to_end(live, tmp_path):
+    key = __import__("json").loads(urllib.request.urlopen(urllib.request.Request(
+        live + "/api/keys", data=b'{"handle":"highc"}', method="POST")).read())["key"]
+    with FakeServer(tokens=16) as fake:
+        p = bmx(["run", "--base", fake.base, "--hf-id", "org/dp-ep-model", "--quant", "MXFP4", "--engine", "ember",
+                 "--scenes", "c1,c128", "--key", key, "--gpu-local", "false", "--gpu-name", "Fake GPU 9000",
+                 "--gpu-count", "4", "--vram-gb", "96", "--gap", "0", "--submit"], live, tmp_path)
+    assert p.returncode == 0, p.stderr + p.stdout
+    first = p.stdout.splitlines()[0]
+    assert first.startswith("run ") and first.endswith(": verified"), p.stdout
+    rid = first.split()[1].rstrip(":")
+    run = __import__("json").loads(urllib.request.urlopen(live + "/api/runs/" + rid).read())
+    assert run["scenes"]["c128"]["agents"] == 128 and run["scenes"]["c128"]["generated"] == 128 * 16
+    assert run["engine"] == "ember"
